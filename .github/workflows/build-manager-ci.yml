@@ -117,6 +117,9 @@ jobs:
             } >> gradle.properties
           fi
 
+      - name: Setup GhostLock Rust target
+        run: rustup target add aarch64-linux-android
+
       - name: Setup Java
         uses: actions/setup-java@v5
         with:
@@ -131,6 +134,12 @@ jobs:
         with:
           # The legacy "tools" package was removed from Google's SDK repository.
           packages: platform-tools
+
+      - name: Setup GhostLock NDK
+        run: |
+          sdkmanager "ndk;29.0.14206865"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
 
       - name: Download arm64 ksud
         uses: actions/download-artifact@v7

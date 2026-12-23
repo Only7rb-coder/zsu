@@ -19,3 +19,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "ZSU"
 include(":app")
+include(":profile-core")

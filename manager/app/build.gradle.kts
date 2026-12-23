@@ -4,6 +4,7 @@ import com.android.build.gradle.internal.api.BaseVariantOutputImpl
 import com.android.build.gradle.tasks.PackageAndroidArtifact
 import org.gradle.api.tasks.Copy
 import org.gradle.api.tasks.Exec
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.agp.app)
@@ -26,6 +27,10 @@ apksign {
 
 android {
     namespace = "com.zsu.zsu"
+
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
 
     defaultConfig {
         // zsu private fork: unique app identity (GUI/code stays identical)
@@ -99,6 +104,12 @@ android {
     androidResources {
         generateLocaleConfig = true
     }
+
+    testOptions {
+        unitTests.all {
+            it.jvmArgs("--add-exports", "java.base/jdk.internal.access=ALL-UNNAMED")
+        }
+    }
 }
 
 ksp {
@@ -116,16 +127,54 @@ tasks.register<Copy>("mergeScripts") {
 }
 
 val ghostlockDir = rootProject.file("ghostlock")
-val ghostlockBinary = ghostlockDir.resolve("ghostlock")
+val ghostlockBinary = ghostlockDir.resolve("build/native/ghostlock")
+val ghostlockExtractDir = ghostlockDir.resolve("tools/extract_rs")
+val ghostlockExtractBinary = ghostlockDir.resolve(
+    "build/extract/aarch64-linux-android/release/ghostlock-extract",
+)
+
+val ghostlockProperties = Properties().apply {
+    rootProject.file("local.properties").takeIf(File::isFile)?.inputStream()?.use { load(it) }
+}
+val ghostlockSdkDir = ghostlockProperties.getProperty("sdk.dir")
+    ?: System.getenv("ANDROID_HOME")
+    ?: System.getenv("ANDROID_SDK_ROOT")
+val ghostlockNdkDir = (
+    System.getenv("ANDROID_NDK_HOME")
+        ?: System.getenv("ANDROID_NDK_ROOT")
+        ?: ghostlockProperties.getProperty("ndk.dir")
+        ?: ghostlockSdkDir?.let { File(it, "ndk/${libs.versions.ndk.get()}").absolutePath }
+    )?.let(::File)
+val ghostlockHost = when {
+    System.getProperty("os.name").lowercase().contains("windows") -> "windows-x86_64"
+    System.getProperty("os.name").lowercase().contains("mac") -> "darwin-x86_64"
+    else -> "linux-x86_64"
+}
+val ghostlockIsWindows = System.getProperty("os.name").lowercase().contains("windows")
+val ghostlockNdkBin = ghostlockNdkDir?.resolve("toolchains/llvm/prebuilt/$ghostlockHost/bin")
+val ghostlockClang34 = ghostlockNdkBin?.resolve(
+    if (ghostlockIsWindows) "aarch64-linux-android34-clang.cmd" else "aarch64-linux-android34-clang",
+)
+val ghostlockLlvmAr = ghostlockNdkBin?.resolve(if (ghostlockIsWindows) "llvm-ar.exe" else "llvm-ar")
+val ghostlockLlvmStrip = ghostlockNdkBin?.resolve(
+    if (ghostlockIsWindows) "llvm-strip.exe" else "llvm-strip",
+)
 
 tasks.register<Exec>("buildGhostlockNative") {
     workingDir(ghostlockDir)
     commandLine("make", "ghostlock", "API=35")
+    ghostlockNdkDir?.let {
+        environment("ANDROID_NDK_HOME", it.absolutePath)
+        environment("NDK_ROOT", it.absolutePath)
+    }
     inputs.files(fileTree(ghostlockDir) {
         include("Makefile")
+        include("src/Makefile")
+        include("src/.clang-tidy")
         include("src/**/*.c")
         include("src/**/*.h")
-        include("src/**/*.json")
+        include("src/**/*.cpp")
+        include("src/**/*.hpp")
     })
     outputs.file(ghostlockBinary)
 }
@@ -135,11 +184,54 @@ tasks.register<Copy>("packageGhostlockNative") {
     from(ghostlockBinary)
     into(layout.buildDirectory.dir("generated/ghostlock-jni/arm64-v8a"))
     rename { "libghostlock.so" }
+    doLast {
+        val strip = ghostlockLlvmStrip ?: throw GradleException("NDK llvm-strip is unavailable")
+        val packaged = layout.buildDirectory.file(
+            "generated/ghostlock-jni/arm64-v8a/libghostlock.so",
+        ).get().asFile
+        val exitCode = ProcessBuilder(strip.absolutePath, "--strip-all", packaged.absolutePath)
+            .inheritIO()
+            .start()
+            .waitFor()
+        check(exitCode == 0) { "llvm-strip failed with $exitCode" }
+    }
+}
+
+tasks.register<Exec>("buildGhostlockExtract") {
+    workingDir(ghostlockExtractDir)
+    commandLine("cargo", "build", "--release", "--locked", "--target", "aarch64-linux-android")
+    environment("CARGO_TARGET_DIR", ghostlockDir.resolve("build/extract").absolutePath)
+    ghostlockClang34?.let {
+        environment("CC_aarch64_linux_android", it.absolutePath)
+        environment("CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER", it.absolutePath)
+    }
+    ghostlockLlvmAr?.let { environment("AR_aarch64_linux_android", it.absolutePath) }
+    environment("RUSTFLAGS", "-C force-unwind-tables=no -C link-arg=-Wl,--icf=all")
+    inputs.files(
+        fileTree(ghostlockExtractDir) { include("src/**/*.rs") },
+        ghostlockExtractDir.resolve("Cargo.toml"),
+        ghostlockExtractDir.resolve("Cargo.lock"),
+    )
+    outputs.file(ghostlockExtractBinary)
+}
+
+tasks.register<Copy>("packageGhostlockExtract") {
+    dependsOn("buildGhostlockExtract")
+    from(ghostlockExtractBinary)
+    into(layout.buildDirectory.dir("generated/ghostlock-jni/arm64-v8a"))
+    rename { "libextract.so" }
 }
 
 tasks.named("preBuild") {
     dependsOn("mergeScripts")
+}
+
+tasks.matching { task ->
+    (task.name.startsWith("merge") && task.name.endsWith("JniLibFolders")) ||
+        (task.name.startsWith("merge") && task.name.endsWith("NativeLibs"))
+}.configureEach {
     dependsOn("packageGhostlockNative")
+    dependsOn("packageGhostlockExtract")
 }
 
 dependencies {
@@ -185,4 +277,13 @@ dependencies {
     implementation(libs.lsposed.cxx)
 
     implementation(libs.mmrl.ui)
+
+    implementation(project(":profile-core"))
+    implementation("com.typesafe:config:1.4.9")
+    implementation("org.apache.commons:commons-compress:1.28.0")
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("androidx.test:core:1.7.0")
+    testImplementation("org.robolectric:robolectric:4.17")
 }
