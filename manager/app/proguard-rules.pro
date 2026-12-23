@@ -38,7 +38,7 @@
 -dontwarn javax.lang.model.util.Types
 -dontwarn javax.tools.Diagnostic$Kind
 # ZSU: keep vendored on-device v2 signer
--keep class com.rifsxd.ksunext.signing.** { *; }
+-keep class com.zsu.zsu.signing.** { *; }
 
 # Generated identity clones reference these classes from a patched manifest;
 # the normal manifest does not, so R8 must not remove them.

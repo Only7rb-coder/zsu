@@ -1,1 +1,1 @@
-# KernelSU-Next installer/uninstaller script
+# ZSU installer/uninstaller script

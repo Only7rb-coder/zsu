@@ -176,7 +176,7 @@ pub fn root_shell() -> Result<()> {
     opts.optflag(
         "",
         "ksu-no-new-privs",
-        "Prevent this process (and its children) from privilege re-escalation via KernelSU Next",
+        "Prevent this process (and its children) from privilege re-escalation via ZSU",
     );
 
     // Replace -cn with -z, -mm with -M for supporting getopt_long

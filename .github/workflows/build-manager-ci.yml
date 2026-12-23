@@ -97,7 +97,7 @@ jobs:
 
       - name: Write key
         run: |
-          if [ ! -z "${{ secrets.KEYSTORE }}" ]; then
+          if [ -n "${{ secrets.KEYSTORE }}" ]; then
             {
               echo KEYSTORE_PASSWORD='${{ secrets.KEYSTORE_PASSWORD }}'
               echo KEY_ALIAS='${{ secrets.KEY_ALIAS }}'
@@ -105,6 +105,16 @@ jobs:
               echo KEYSTORE_FILE='key.jks'
             } >> gradle.properties
             echo ${{ secrets.KEYSTORE }} | base64 -d > key.jks
+          else
+            echo "No KEYSTORE secret configured; generating a temporary CI signing key."
+            keytool -genkeypair -v -keystore key.jks -storepass zsu-ci -keypass zsu-ci \
+              -alias zsu -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=ZSU CI"
+            {
+              echo KEYSTORE_PASSWORD='zsu-ci'
+              echo KEY_ALIAS='zsu'
+              echo KEY_PASSWORD='zsu-ci'
+              echo KEYSTORE_FILE='key.jks'
+            } >> gradle.properties
           fi
 
       - name: Setup Java
@@ -146,14 +156,14 @@ jobs:
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v5
-        if: ${{ ( github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' )) || github.ref_type == 'tag' }}
+        if: ${{ github.event_name != 'pull_request' }}
         with:
           name: ${{ matrix.spoofed && 'manager-spoofed' || 'manager' }}
           path: manager/app/build/outputs/apk/release/*.apk
 
       - name: Upload mappings
         uses: actions/upload-artifact@v5
-        if: ${{ ( github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' )) || github.ref_type == 'tag' }}
+        if: ${{ github.event_name != 'pull_request' }}
         with:
           name: ${{ matrix.spoofed && 'mappings-spoofed' || 'mappings' }}
           path: "manager/app/build/outputs/mapping/release/"

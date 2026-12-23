@@ -28,7 +28,7 @@ class EngineeringRegressionTests(unittest.TestCase):
 
     def test_webui_interface_is_retained_and_destroyed(self) -> None:
         activity = read(
-            "manager/app/src/main/java/com/rifsxd/ksunext/ui/webui/WebUIActivity.kt"
+            "manager/app/src/main/java/com/zsu/zsu/ui/webui/WebUIActivity.kt"
         )
         self.assertIn(
             "webviewInterface = WebViewInterface(this@WebUIActivity, this, moduleDir)",
@@ -57,7 +57,7 @@ class EngineeringRegressionTests(unittest.TestCase):
 
     def test_manager_quotes_shell_arguments(self) -> None:
         cli = read(
-            "manager/app/src/main/java/com/rifsxd/ksunext/ui/util/KsuCli.kt"
+            "manager/app/src/main/java/com/zsu/zsu/ui/util/KsuCli.kt"
         )
         self.assertIn("fun String.shellQuote()", cli)
         for expected in (
@@ -78,7 +78,7 @@ class EngineeringRegressionTests(unittest.TestCase):
 
     def test_module_install_uses_unique_files_and_finally_cleanup(self) -> None:
         cli = read(
-            "manager/app/src/main/java/com/rifsxd/ksunext/ui/util/KsuCli.kt"
+            "manager/app/src/main/java/com/zsu/zsu/ui/util/KsuCli.kt"
         )
         install = block(cli, "fun flashModule(", "fun runModuleAction(")
         self.assertIn('File.createTempFile("module-", ".zip", ksuApp.cacheDir)', install)

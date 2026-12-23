@@ -9,7 +9,7 @@ use crate::boot_patch::{BootPatchArgs, BootRestoreArgs};
 use crate::module::regenerate_preinit_rc;
 use crate::{apk_sign, assets, debug, defs, ksu_uapi, init_event, ksucalls, module, module_config, sulog, susfsd, utils};
 
-/// KernelSU Next userspace cli
+/// ZSU userspace cli
 #[derive(Parser, Debug)]
 #[command(author, version = defs::FULL_VERSION, about, long_about = None)]
 struct Args {
@@ -19,7 +19,7 @@ struct Args {
 
 #[derive(clap::Subcommand, Debug)]
 enum Commands {
-    /// Manage KernelSU Next modules
+    /// Manage ZSU modules
     Module {
         #[command(subcommand)]
         command: Module,
@@ -62,16 +62,16 @@ enum Commands {
         params: Vec<String>,
     },
 
-    /// Install KernelSU Next userspace component to system
+    /// Install ZSU userspace component to system
     Install {
         #[arg(long, default_value = None)]
         libadbroot: Option<PathBuf>,
     },
 
-    /// Unload KernelSU Next kernel module (LKM Only)
+    /// Unload ZSU kernel module (LKM Only)
     Unload,
 
-    /// Uninstall KernelSU Next modules and itself(LKM Only)
+    /// Uninstall ZSU modules and itself(LKM Only)
     Uninstall {
         #[arg(long, default_value_t = String::from("com.zsu.zsu"))]
         package_name: String,
@@ -95,7 +95,7 @@ enum Commands {
         command: Feature,
     },
 
-    /// Patch boot or init_boot images to apply KernelSU Next
+    /// Patch boot or init_boot images to apply ZSU
     BootPatch(BootPatchArgs),
 
     /// Restore boot or init_boot images patched by KernelSU
@@ -519,7 +519,7 @@ pub fn run() -> Result<()> {
     android_logger::init_once(
         Config::default()
             .with_max_level(crate::debug_select!(LevelFilter::Trace, LevelFilter::Info))
-            .with_tag("KernelSU Next"),
+            .with_tag("ZSU"),
     );
 
     // the kernel executes su with argv[0] = "su" and replace it with us
@@ -658,7 +658,7 @@ pub fn run() -> Result<()> {
         Commands::LateLoad { package_name, kmi, allow_shell } => crate::late_load::run(&package_name, kmi, allow_shell),
         Commands::Services => {
             if ksucalls::get_version() <= 0 {
-                info!("KernelSU Next not available, exiting services");
+                info!("ZSU not available, exiting services");
                 std::process::exit(0);
             }
             init_event::on_services();

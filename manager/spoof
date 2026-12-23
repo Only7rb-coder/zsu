@@ -6,26 +6,34 @@ word2=$(tr -dc 'a-z' </dev/urandom | head -c6)
 word3=$(tr -dc 'a-z' </dev/urandom | head -c6)
 
 echo "Generated words:"
-echo "com     -> $word1"
-echo "rifsxd  -> $word2"
-echo "ksunext -> $word3"
+echo "com -> $word1"
+echo "zsu -> $word2 (middle) / $word3 (leaf)"
 echo ""
 
 # Export variables for use in find -exec
 export word1 word2 word3
 
-# Rename directories
-find . -depth -type d -name 'com' -execdir mv {} "$word1" \;
-find . -depth -type d -name 'rifsxd' -execdir mv {} "$word2" \;
-find . -depth -type d -name 'ksunext' -execdir mv {} "$word3" \;
-
 # Replace inside files (zsu fork: also randomize the pinned applicationId)
 find . -type f -exec sed -i \
-    -e "s/com\.rifsxd\.ksunext/$word1.$word2.$word3/g" \
     -e "s/com\.zsu\.zsu/$word1.$word2.$word3/g" \
-    -e "s/com\/rifsxd\/ksunext/$word1\/$word2\/$word3/g" \
-    -e "s/com_rifsxd_ksunext/${word1}_${word2}_${word3}/g" \
+    -e "s/com\/zsu\/zsu/$word1\/$word2\/$word3/g" \
+    -e "s/com_zsu_zsu/${word1}_${word2}_${word3}/g" \
+    -e "s/com\.zsu\./$word1.$word2./g" \
+    -e "s/com\/zsu\//$word1\/$word2\//g" \
+    -e "s/com_zsu_/${word1}_${word2}_/g" \
     -e 's/libksud\.so/libzsu.so/g' {} +
+
+# Rename package directories, deepest first so nested zsu directories get
+# distinct random names: com/zsu/zsu -> w1/w2/w3, com/zsu/disguise -> w1/w2/disguise.
+find . -depth -type d -path '*/com/zsu/zsu' | while IFS= read -r dir; do
+    mv "$dir" "$(dirname "$dir")/$word3"
+done
+find . -depth -type d -name 'zsu' | while IFS= read -r dir; do
+    mv "$dir" "$(dirname "$dir")/$word2"
+done
+find . -depth -type d -name 'com' | while IFS= read -r dir; do
+    mv "$dir" "$(dirname "$dir")/$word1"
+done
 
 # Append '-spoofed' to managerVersionName in build.gradle.kts
 if [ -f "./build.gradle.kts" ]; then
@@ -35,7 +43,7 @@ fi
 
 if [ -f "./app/build.gradle.kts" ]; then
     sed -i '/val managerVersionName:/a val managerVersionNameSpoofed = "${managerVersionName}-spoofed"' ./app/build.gradle.kts
-    sed -i 's/outputFileName = "Custom_widgets_${managerVersionName}_${managerVersionCode}-\$name.apk"/outputFileName = "Custom_widgets_${managerVersionNameSpoofed}_${managerVersionCode}-\$name.apk"/' ./app/build.gradle.kts
+    sed -i 's|outputFileName = "ZSU_${managerVersionName}_${managerVersionCode}-$name.apk"|outputFileName = "ZSU_${managerVersionNameSpoofed}_${managerVersionCode}-$name.apk"|' ./app/build.gradle.kts
 fi
 
 echo "Done."

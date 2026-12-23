@@ -1,6 +1,6 @@
 package com.zsu.disguise
 
-import com.rifsxd.ksunext.KernelSUApplication
+import com.zsu.zsu.KernelSUApplication
 
 /**
  * Stable application entry point for a generated identity clone.

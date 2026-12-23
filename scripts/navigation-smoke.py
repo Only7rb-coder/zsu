@@ -87,7 +87,7 @@ def main() -> None:
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     adb("shell", "settings", "put", "system", "system_locales", "en-US")
-    adb("shell", "am", "start", "-n", f"{PACKAGE}/com.rifsxd.ksunext.ui.MainActivity")
+    adb("shell", "am", "start", "-n", f"{PACKAGE}/com.zsu.zsu.ui.MainActivity")
     time.sleep(5)
     overlays = adb("shell", "cmd", "overlay", "list")
     modes = {
@@ -100,7 +100,7 @@ def main() -> None:
         time.sleep(3)
         # Switching SystemUI's navigation overlay can recreate the foreground
         # activity or return to Launcher. Reopen the app before testing its tabs.
-        adb("shell", "am", "start", "-W", "-n", f"{PACKAGE}/com.rifsxd.ksunext.ui.MainActivity")
+        adb("shell", "am", "start", "-W", "-n", f"{PACKAGE}/com.zsu.zsu.ui.MainActivity")
         time.sleep(3)
         for label in TABS + ["Home"]:
             name = f"{mode}-{label.lower().replace(' ', '-')}"

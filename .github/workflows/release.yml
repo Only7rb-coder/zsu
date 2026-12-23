@@ -120,7 +120,11 @@ jobs:
           for asset in manager-spoofed/*.apk; do
             if [[ -f "$asset" ]]; then
               base=$(basename "$asset" .apk)
-              cp -f "$asset" "release-assets/${base}-spoofed.apk"
+              if [[ "$base" == *-spoofed* ]]; then
+                cp -f "$asset" "release-assets/${base}.apk"
+              else
+                cp -f "$asset" "release-assets/${base}-spoofed.apk"
+              fi
             fi
           done
           for asset in \

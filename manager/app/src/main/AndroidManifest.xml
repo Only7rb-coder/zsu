@@ -23,7 +23,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.KernelSU"
         tools:targetApi="34"
-        android:zygotePreloadName="com.rifsxd.ksunext.jailbreak.JailbreakZygotePreload">
+        android:zygotePreloadName="com.zsu.zsu.jailbreak.JailbreakZygotePreload">
         <receiver
             android:name=".ui.util.ResetPropsBootReceiver"
             android:enabled="true"

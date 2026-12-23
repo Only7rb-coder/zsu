@@ -1,12 +1,12 @@
 # x86_64 Support
 
-KernelSU Next fully supports the `x86_64` architecture. However, due to recent upstream kernel security changes, integrating KernelSU Next on modern `x86_64` kernels requires additional handling so our unified syscall dispatcher can function correctly.
+ZSU fully supports the `x86_64` architecture. However, due to recent upstream kernel security changes, integrating ZSU on modern `x86_64` kernels requires additional handling so our unified syscall dispatcher can function correctly.
 
 ## Why did it break?
 
 In newer kernel versions, a [commit](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/commit/?id=1e3ad78334a69b36e107232e337f9d693dcc9df2) was introduced to harden the syscall table. This change converted indirect branches within the system call path into a series of direct conditional branches. 
 
-KernelSU Next's `syscall_hook` mechanism relies on modifying entries in the syscall table so intercepted system calls can be routed to our unified dispatcher. Because the new hardening changes the syscall path, the kernel ignores those syscall table modifications. If KernelSU Next attempts to load and hook the syscall table without handling this limitation correctly, it will fail to route the calls and cleanly abort initialization to prevent a kernel panic.
+ZSU's `syscall_hook` mechanism relies on modifying entries in the syscall table so intercepted system calls can be routed to our unified dispatcher. Because the new hardening changes the syscall path, the kernel ignores those syscall table modifications. If ZSU attempts to load and hook the syscall table without handling this limitation correctly, it will fail to route the calls and cleanly abort initialization to prevent a kernel panic.
 
 ## How to fix it?
 
@@ -28,12 +28,12 @@ When this option is enabled, KernelSU dynamically patches the hardened syscall d
 
 If you do not want to enable `KSU_X86_PATCH_SYSCALL_DISPATCHER`, you can continue to use the original kernel patch approach.
 
-To make KernelSU Next work on these newer kernels, apply a patch that allows you to bypass this specific syscall hardening.
+To make ZSU work on these newer kernels, apply a patch that allows you to bypass this specific syscall hardening.
 
 ::: danger SECURITY WARNING
 By using either of these two solutions, you are intentionally bypassing or weakening a mitigation designed to protect against speculative execution vulnerabilities.
 
-This re-opens the indirect branch attack surface for system calls. **Do not use either solution if you are running a production server or a system where strict side-channel security is critical.** These approaches are intended for testing environments where root access via KernelSU Next is prioritized over this specific hardware vulnerability mitigation.
+This re-opens the indirect branch attack surface for system calls. **Do not use either solution if you are running a production server or a system where strict side-channel security is critical.** These approaches are intended for testing environments where root access via ZSU is prioritized over this specific hardware vulnerability mitigation.
 :::
 
 Choose and apply the patches that match your kernel version below. These patches create a feature called `X86_FEATURE_INDIRECT_SAFE` and can be activated using the kernel cmdline `syscall_hardening=off`.

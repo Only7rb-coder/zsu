@@ -25,7 +25,7 @@ apksign {
 }
 
 android {
-    namespace = "com.rifsxd.ksunext"
+    namespace = "com.zsu.zsu"
 
     defaultConfig {
         // zsu private fork: unique app identity (GUI/code stays identical)

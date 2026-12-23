@@ -5,7 +5,7 @@ import android.content.pm.ApplicationInfo;
 
 import androidx.annotation.NonNull;
 
-import com.rifsxd.ksunext.jailbreak.JailbreakZygotePreload;
+import com.zsu.zsu.jailbreak.JailbreakZygotePreload;
 import android.app.ZygotePreload;
 
 /**

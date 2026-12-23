@@ -3,23 +3,23 @@
 ---
 
 <div align="center">
-  <img src="/assets/kernelsu_next.png" width="96" alt="KernelSU Next Logo">
+  <img src="/assets/kernelsu_next.png" width="96" alt="ZSU Logo">
 
-  <h2>KernelSU Next</h2>
+  <h2>ZSU</h2>
   <p><strong>Решение за root достъп, базирано на ядрото, за устройства с Android.</strong></p>
 
   <p>
-    <a href="https://github.com/KernelSU-Next/KernelSU-Next/releases/latest">
-      <img src="https://img.shields.io/github/v/release/KernelSU-Next/KernelSU-Next?label=Release&logo=github" alt="Latest Release">
+    <a href="https://github.com/ZSU/ZSU/releases/latest">
+      <img src="https://img.shields.io/github/v/release/ZSU/ZSU?label=Release&logo=github" alt="Latest Release">
     </a>
-    <a href="https://nightly.link/KernelSU-Next/KernelSU-Next/workflows/build-manager-ci/next/Manager">
+    <a href="https://nightly.link/ZSU/ZSU/workflows/build-manager-ci/next/Manager">
       <img src="https://img.shields.io/badge/Nightly%20Release-gray?logo=hackthebox&logoColor=fff" alt="Nightly Build">
     </a>
     <a href="https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html">
       <img src="https://img.shields.io/badge/License-GPL%20v2-orange.svg?logo=gnu" alt="License: GPL v2">
     </a>
     <a href="/LICENSE">
-      <img src="https://img.shields.io/github/license/KernelSU-Next/KernelSU-Next?logo=gnu" alt="GitHub License">
+      <img src="https://img.shields.io/github/license/ZSU/ZSU?logo=gnu" alt="GitHub License">
     </a>
     <a title="Crowdin" target="_blank" href="https://crowdin.com/project/kernelsu-next"><img src="https://badges.crowdin.net/kernelsu-next/localized.svg"></a>
   </p>
@@ -37,7 +37,7 @@
 
 ## ✅ Съвместимост
 
-KernelSU Next официално поддържа повечето Android ядра от версия **4.4 до 6.6**.
+ZSU официално поддържа повечето Android ядра от версия **4.4 до 6.6**.
 
 | Версия на ядрото     | Бележки относно поддръжката                                                                  |
 |----------------------|----------------------------------------------------------------------------------------------|
