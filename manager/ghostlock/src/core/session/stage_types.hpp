@@ -1,15 +1,20 @@
-#ifndef GHOSTLOCK_STAGE_TYPES_HPP
-#define GHOSTLOCK_STAGE_TYPES_HPP
+#ifndef LSPRIVILEGE_STAGE_TYPES_HPP
+#define LSPRIVILEGE_STAGE_TYPES_HPP
 
 #include <cstdint>
 
-namespace ghostlock::session {
+namespace lsprivilege::session {
     /* Outcome of one orchestration stage. Failed maps to exit code 1, Continue
-     * proceeds to the next stage and Done stops with exit code 0 (diagnostics). */
+     * proceeds to the next stage and Done stops with exit code 0 (diagnostics).
+     * CleanSkip (backend preflight rejected before any kernel write) and
+     * CleanFailure (backend failed after recovery proved the kernel clean) map
+     * to exit codes 6 and 7. Frontend stages stay terminal Failed/Done. */
     enum class StageResult {
         Failed,
         Continue,
         Done,
+        CleanSkip,
+        CleanFailure,
     };
 
     /* Outcome of one W2/W3 victim round. */
@@ -37,6 +42,6 @@ namespace ghostlock::session {
     };
 
     using write_stage_verify_fn = int32_t (*)(void *context);
-} // namespace ghostlock::session
+} // namespace lsprivilege::session
 
 #endif

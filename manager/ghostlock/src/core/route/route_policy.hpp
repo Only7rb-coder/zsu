@@ -1,5 +1,5 @@
-#ifndef GHOSTLOCK_ROUTE_POLICY_HPP
-#define GHOSTLOCK_ROUTE_POLICY_HPP
+#ifndef LSPRIVILEGE_ROUTE_POLICY_HPP
+#define LSPRIVILEGE_ROUTE_POLICY_HPP
 
 #include <concepts>
 #include <optional>
@@ -12,18 +12,18 @@
 #include "route/route_status.h"
 #include "support/status.hpp"
 
-namespace ghostlock::session {
+namespace lsprivilege::session {
     struct ExploitSession;
 }
 
-namespace ghostlock::route {
+namespace lsprivilege::route {
     RouteStatus do_pselect_fake_lock_route(const memory::WriteRequest *request);
 
     RouteStatus do_tcp_fake_lock_route(const memory::WriteRequest *request);
 
     RouteStatus do_kernel5_fake_lock_route(const memory::WriteRequest *request);
 
-    using RouteKind = ghostlock::profile::RouteKind;
+    using RouteKind = lsprivilege::profile::RouteKind;
 
     /* Native middleware catalog (Batch 3): each policy is one selectable
      * middleware tactic (tcp_zerocopy | select_stack | multicast_waiter). The
@@ -142,6 +142,21 @@ namespace ghostlock::route {
     static_assert(MiddlewarePolicy<SelectPolicy>);
     static_assert(MiddlewarePolicy<TcpPolicy>);
     static_assert(MiddlewarePolicy<MulticastPolicy>);
+
+    /* Genuine no-middleware tag for backends that do not use a PI route
+     * (DirtyWrap). It carries only the wire kind and deliberately implements
+     * none of the RoutePolicy / MiddlewarePolicy surface: it is never added to
+     * RoutePolicyList and middleware_available(Auto) stays false. */
+    struct NoMiddlewarePolicy final {
+        static constexpr RouteKind kind = RouteKind::Auto;
+    };
+
+    template<class P>
+    concept NoMiddleware = std::same_as<P, NoMiddlewarePolicy>;
+
+    static_assert(NoMiddlewarePolicy::kind == RouteKind::Auto);
+    static_assert(!RoutePolicy<NoMiddlewarePolicy>);
+    static_assert(!MiddlewarePolicy<NoMiddlewarePolicy>);
 
     /* The single registry. Appending a policy here wires every generic loop
      * below (variant, selection, fallback lookup, capabilities). */
@@ -274,6 +289,6 @@ namespace ghostlock::route {
             return std::decay_t<decltype(policy)>::multicast;
         });
     }
-} // namespace ghostlock::route
+} // namespace lsprivilege::route
 
 #endif

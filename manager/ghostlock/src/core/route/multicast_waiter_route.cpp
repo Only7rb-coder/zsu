@@ -6,15 +6,32 @@
 #pragma clang diagnostic ignored "-Wvla-cxx-extension"
 #endif
 
-#include "common.h"
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+
+#include "kernel/constants.hpp"
+#include "kernel/target.h"
+#include "memory/kernel_page_preparer.hpp"
 #include "memory/payload_builder.h"
+#include "memory/payload_page_pool.hpp"
+#include "profile/accessors.hpp"
 #include "route/route_status.h"
 #include "session/exploit_session.hpp"
-#include "kernel/target.h"
+#include "session/runtime_config.h"
+#include "support/logging.h"
 
-using namespace ghostlock;
+#include <linux/futex.h>
+#include <sched.h>
+#include <sys/mman.h>
+#include <sys/prctl.h>
+#include <sys/socket.h>
+#include <sys/syscall.h>
+#include <sys/wait.h>
 
-namespace ghostlock::route {
+using namespace lsprivilege;
+
+namespace lsprivilege::route {
     route::RouteStatus do_kernel5_fake_lock_route(const memory::WriteRequest *request) {
         (void) request;
         route::RouteStatus status = {.code = ROUTE_RETRYABLE};
@@ -107,13 +124,13 @@ namespace ghostlock::route {
 
     /* Acquire every userspace resource owned by the TCP route. No PI consumer or
  * punch operation is armed until this function has completed successfully. */
-} // namespace ghostlock::route
+} // namespace lsprivilege::route
 
 #if defined(__ANDROID__)
 #include "race/threads.hpp"
 #include "route/route_policy.hpp"
 
-namespace ghostlock::route {
+namespace lsprivilege::route {
     /* MulticastPolicy route hooks (Batch 4). Declared in route_policy.hpp,
      * defined here because the implementations are Android-only. The one-shot
      * route keeps its own small stack frame in
@@ -125,10 +142,10 @@ namespace ghostlock::route {
                 exploit_session.addresses.init_cred_image_addr()) + 8,
             memory::WriteMode::Zero, 1);
         (exploit_session.heap.current.base) =
-                support::prepare_good_kernel_page(repair_request);
-        if (!(exploit_session.heap.current.base) || !support::stash_prebuilt_page()) {
+                memory::prepare_good_kernel_page(repair_request);
+        if (!(exploit_session.heap.current.base) || !memory::stash_prebuilt_page()) {
             pr_warning("W2 fast repair prebuild failed\n");
-            support::discard_prebuilt_page();
+            memory::discard_prebuilt_page();
             return false;
         }
         pr_info("W2 fast repair payload prebuilt\n");
@@ -137,7 +154,7 @@ namespace ghostlock::route {
 
     bool MulticastPolicy::w2_fast_repair_activate(
         session::ExploitSession &exploit_session) noexcept {
-        if (!support::activate_prebuilt_page()) {
+        if (!memory::activate_prebuilt_page()) {
             pr_warning("W2 fast repair activation failed\n");
             return false;
         }
@@ -155,5 +172,5 @@ namespace ghostlock::route {
         }
         return true;
     }
-} // namespace ghostlock::route
+} // namespace lsprivilege::route
 #endif

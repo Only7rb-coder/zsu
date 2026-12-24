@@ -1,14 +1,16 @@
 API ?= 35
 
-# Auto-detect NDK
+# Auto-detect NDK (override via NDK_ROOT / ANDROID_NDK_HOME or python3 build.py)
 ifeq ($(OS),Windows_NT)
-  NDK_ROOT ?= $(subst \,/,$(firstword $(wildcard     $(subst \,/,$(LOCALAPPDATA))/Android/Sdk/ndk/*     $(subst \,/,$(ANDROID_HOME))/ndk/*     D:/AndroidSDK/ndk/*)))
+  NDK_ROOT ?= $(subst \,/,$(firstword $(wildcard \
+    $(subst \,/,$(ANDROID_NDK_HOME)) \
+    $(subst \,/,$(ANDROID_NDK_ROOT)) \
+    $(subst \,/,$(LOCALAPPDATA))/Android/Sdk/ndk/* \
+    $(subst \,/,$(ANDROID_HOME))/ndk/*)))
   override NDK_ROOT := $(subst \,/,$(NDK_ROOT))
   PREBUILT := windows-x86_64
-  CLANG_BASE := aarch64-linux-android$(API)-clang
-  CLANGXX_BASE := aarch64-linux-android$(API)-clang++
-  NDK_CC := $(NDK_ROOT)/toolchains/llvm/prebuilt/$(PREBUILT)/bin/$(CLANG_BASE).cmd
-  NDK_CXX := $(NDK_ROOT)/toolchains/llvm/prebuilt/$(PREBUILT)/bin/$(CLANGXX_BASE).cmd
+  NDK_CC := $(NDK_ROOT)/toolchains/llvm/prebuilt/$(PREBUILT)/bin/aarch64-linux-android$(API)-clang.cmd
+  NDK_CXX := $(NDK_ROOT)/toolchains/llvm/prebuilt/$(PREBUILT)/bin/aarch64-linux-android$(API)-clang++.cmd
 else
   NDK_ROOT ?= $(or $(ANDROID_NDK_HOME),$(ANDROID_NDK_ROOT))
   UNAME_S := $(shell uname -s)
@@ -17,12 +19,15 @@ else
   NDK_CXX := $(NDK_ROOT)/toolchains/llvm/prebuilt/$(PREBUILT)/bin/aarch64-linux-android$(API)-clang++
 endif
 
-C_SRCS :=
-
 CXX_SRCS := \
   core/main.cpp \
   core/attack/ops.cpp \
   core/profile/entry.cpp \
+  core/platform/fs.cpp \
+  core/platform/io.cpp \
+  core/platform/selinux.cpp \
+  core/platform/proc.cpp \
+  core/platform/marker_gate.cpp \
   core/memory/address_space.cpp \
   core/memory/heap_context.cpp \
   core/race/pi_race.cpp \
@@ -34,39 +39,61 @@ CXX_SRCS := \
   core/route/multicast_waiter_route.cpp \
   core/memory/payload_builder.cpp \
   core/session/runtime_config.cpp \
+  core/session/root_preflight.cpp \
   core/profile/binary.cpp \
-  core/support/util.cpp \
+  core/support/bytes.cpp \
+  core/support/log_flush.cpp \
+  core/race/thread_ops.cpp \
+  core/race/failure.cpp \
+  core/attack/startup_diagnostics.cpp \
+  core/memory/payload_page_pool.cpp \
+  core/memory/skb_payload_builder.cpp \
+  core/memory/kernel_page_preparer.cpp \
   core/session/exploit_session.cpp \
   core/session/root_child_frontend.cpp \
+  core/session/umh_forward_frontend.cpp \
+  core/session/umh_gate_service.cpp \
   core/session/backend/cve_2026_43499_backend.cpp \
+  core/session/backend/cve_2026_145930_backend.cpp \
+  core/session/backend/cve_2026_145930/ktls_page_cache_writer.cpp \
+  core/session/backend/cve_2026_145930/ktls_platform_linux.cpp \
+  core/session/backend/cve_2026_145930/crash_dump_bridge.cpp \
+  core/session/backend/cve_2026_145930/crash_dump_runner_linux.cpp \
+  core/session/backend/cve_2026_145930/patch_transaction.cpp \
+  core/session/backend/cve_2026_145930/elf64_aarch64.cpp \
+  core/session/backend/cve_2026_145930/module_image_patcher.cpp \
+  core/session/backend/cve_2026_145930/init_payload_builder.cpp \
+  core/session/backend/cve_2026_145930/hook_planner.cpp \
+  core/session/backend/cve_2026_145930/umh_gate.cpp \
+  core/session/backend/cve_2026_145930/init_payload_linked_adapter.cpp \
+  core/session/backend/cve_2026_145930/dirtywrap_procedure.cpp \
   core/session/handoff_probe.cpp \
   core/session/victim_process.cpp \
   core/session/victim_context.cpp \
   core/support/native_resource.cpp \
   core/support/run_state.cpp
 
+ASM_SRCS := \
+  core/session/backend/cve_2026_145930/payloads/init_hook_aarch64.S
+
 # Generated output stays in the repository-root build/ directory; this Makefile
-# lives in src/ and is expected to run from there (`make -C src ...`).
+# lives in userspace/ and is expected to run from there (`make -C userspace ...`).
 BUILD_ROOT ?= ../build
 NATIVE_BUILD_DIR := $(BUILD_ROOT)/native
-C_OBJS := $(patsubst %.c,$(NATIVE_BUILD_DIR)/%.o,$(C_SRCS))
-CXX_OBJS := $(patsubst %.cpp,$(NATIVE_BUILD_DIR)/%.o,$(CXX_SRCS))
-OBJS := $(C_OBJS) $(CXX_OBJS)
+OBJS := $(patsubst %.cpp,$(NATIVE_BUILD_DIR)/%.o,$(CXX_SRCS)) \
+  $(patsubst %.S,$(NATIVE_BUILD_DIR)/%.o,$(ASM_SRCS))
 
-# Native interface and target headers also trigger a rebuild.
-HDRS := $(wildcard core/*.h core/*.hpp core/*/*.h core/*/*.hpp)
+# Native interface and target headers (up to 4 levels deep) trigger a rebuild.
+HDRS := $(wildcard core/*.h core/*.hpp core/*/*.h core/*/*.hpp core/*/*/*.h core/*/*/*.hpp core/*/*/*/*.h core/*/*/*/*.hpp)
 
 # Device offsets are selected at runtime from uname -r.
 TARGET_CONFIG ?= kernel/target.h
 
-COMMON_FLAGS := -O2 -flto -Wall -Wextra -Wconversion -Wsign-conversion \
+CXXFLAGS := -O2 -flto -Wall -Wextra -Wconversion -Wsign-conversion \
   -Wno-unused-parameter -Wno-sign-compare -Wno-unused-function \
-  -Icore -DTARGET_CONFIG_H=\"$(TARGET_CONFIG)\"
-CFLAGS := $(COMMON_FLAGS) -std=gnu11
-CXXFLAGS := $(COMMON_FLAGS) -std=c++23 -fno-rtti
+  -Icore -DTARGET_CONFIG_H=\"$(TARGET_CONFIG)\" -std=c++23 -fno-rtti
 LDFLAGS := -fPIE -pie -pthread -flto -static-libstdc++
 
-HOST_CC ?= cc
 HOST_CXX ?= c++
 HOST_CXXFLAGS := -std=c++23 -fno-rtti -Wall -Wextra -Wconversion -Wsign-conversion
 # The size-stripping link flag is spelled differently per linker: Darwin's ld
@@ -81,30 +108,27 @@ HOST_BUILD_DIR := $(BUILD_ROOT)/host-test
 # Every generated artifact stays under build/ so nothing lands in the repo root.
 GHOSTLOCK_BIN := $(NATIVE_BUILD_DIR)/ghostlock
 
-.PHONY: all ghostlock clean product
+.PHONY: all ghostlock clean
 
 all: ghostlock
 
 ghostlock: $(GHOSTLOCK_BIN)
 
 $(GHOSTLOCK_BIN): $(OBJS) Makefile
-	@echo "Using NDK compiler: $(NDK_CC)"
 	@echo "Using NDK C++ compiler/linker: $(NDK_CXX)"
 	@echo "Target config: $(TARGET_CONFIG)"
 	@mkdir -p $(dir $@)
 	$(NDK_CXX) $(OBJS) $(LDFLAGS) -o $@
 
-$(NATIVE_BUILD_DIR)/%.o: %.c $(HDRS)
-	@mkdir -p $(dir $@)
-	$(NDK_CC) $(CFLAGS) -c $< -o $@
-
 $(NATIVE_BUILD_DIR)/%.o: %.cpp $(HDRS)
 	@mkdir -p $(dir $@)
 	$(NDK_CXX) $(CXXFLAGS) -c $< -o $@
 
-.PHONY: cpp-link-probe-test target-constants-test native-resource-test native-host-tests host-attack-dataflow-test lint-tidy
-cpp-link-probe-test: $(HOST_BUILD_DIR)/cpp_link_probe_test
-	$(HOST_BUILD_DIR)/cpp_link_probe_test
+$(NATIVE_BUILD_DIR)/%.o: %.S Makefile
+	@mkdir -p $(dir $@)
+	$(NDK_CC) -c $< -o $@
+
+.PHONY: target-constants-test native-resource-test native-host-tests host-attack-dataflow-test lint-tidy
 
 target-constants-test: $(HOST_BUILD_DIR)/target_constants_test
 	$(HOST_BUILD_DIR)/target_constants_test
@@ -121,7 +145,11 @@ NATIVE_HOST_TESTS := \
   target_constants_test native_resource_test \
   profile_binary_test futex_hash_test number_parse_test \
   runtime_paths_test handoff_probe_test victim_context_test \
-  run_state_test address_space_test cpp_link_probe_test
+  run_state_test address_space_test ktls_page_cache_writer_test \
+  patch_transaction_test elf64_aarch64_test crash_dump_bridge_test \
+  module_image_patcher_test init_payload_builder_test hook_planner_test \
+  umh_gate_test dirtywrap_procedure_test path_test range_bytes_test \
+  fs_io_test poll_test selinux_test proc_test marker_gate_test session_layout_test
 
 native-host-tests: $(addprefix $(HOST_BUILD_DIR)/,$(NATIVE_HOST_TESTS))
 	@status=0; for test in $^; do $$test || status=1; done; exit $$status
@@ -145,6 +173,7 @@ HOST_ATTACK_DATAFLOW_SOURCES := \
   core/session/root_child_frontend.cpp \
   core/session/exploit_session.cpp \
   core/session/runtime_config.cpp \
+  core/session/root_preflight.cpp \
   core/memory/heap_context.cpp \
   core/memory/address_space.cpp \
   core/race/pi_race.cpp \
@@ -154,7 +183,6 @@ HOST_ATTACK_DATAFLOW_SOURCES := \
 HOST_ATTACK_DATAFLOW_INCLUDES := -Icore/tests/host/include -Icore/tests/host -Icore \
   -DTARGET_CONFIG_H=\"$(TARGET_CONFIG)\"
 
-.PHONY: host-attack-dataflow-test
 host-attack-dataflow-test: $(HOST_BUILD_DIR)/host_attack_dataflow_test
 	$(HOST_BUILD_DIR)/host_attack_dataflow_test
 
@@ -177,12 +205,6 @@ lint-tidy:
 	    -DTARGET_CONFIG_H=\"$(TARGET_CONFIG)\" || status=1; \
 	done; exit $$status
 
-$(HOST_BUILD_DIR)/cpp_link_probe_test: core/tests/cpp_link_probe.cpp core/tests/cpp_link_probe.h core/tests/cpp_link_probe_test.c
-	@mkdir -p $(HOST_BUILD_DIR)
-	$(HOST_CC) -std=c11 -Icore -c core/tests/cpp_link_probe_test.c -o $(HOST_BUILD_DIR)/cpp_link_probe_test.o
-	$(HOST_CXX) $(HOST_CXXFLAGS) -Icore -c core/tests/cpp_link_probe.cpp -o $(HOST_BUILD_DIR)/cpp_link_probe.o
-	$(HOST_CXX) $(HOST_BUILD_DIR)/cpp_link_probe_test.o $(HOST_BUILD_DIR)/cpp_link_probe.o -o $@
-
 $(HOST_BUILD_DIR)/target_constants_test: core/tests/target_constants_test.cpp core/kernel/target.h core/kernel/target_constants.hpp
 	@mkdir -p $(HOST_BUILD_DIR)
 	$(HOST_CXX) $(HOST_CXXFLAGS) -Icore core/tests/target_constants_test.cpp -o $@
@@ -199,6 +221,135 @@ $(HOST_BUILD_DIR)/address_space_test: core/tests/address_space_test.cpp core/mem
 	@mkdir -p $(HOST_BUILD_DIR)
 	$(HOST_CXX) $(HOST_CXXFLAGS) -Icore core/tests/address_space_test.cpp core/memory/address_space.cpp -o $@
 
+$(HOST_BUILD_DIR)/ktls_page_cache_writer_test: core/tests/ktls_page_cache_writer_test.cpp \
+  core/tests/ktls_platform_fake.cpp \
+  core/tests/ktls_platform_fake.hpp \
+  core/session/backend/cve_2026_145930/ktls_page_cache_writer.cpp \
+  core/session/backend/cve_2026_145930/ktls_page_cache_writer.hpp \
+  core/session/backend/cve_2026_145930/page_access.hpp \
+  core/session/backend/cve_2026_145930/ktls_platform.hpp
+	@mkdir -p $(HOST_BUILD_DIR)
+	$(HOST_CXX) $(HOST_CXXFLAGS) -Icore core/tests/ktls_page_cache_writer_test.cpp core/tests/ktls_platform_fake.cpp core/session/backend/cve_2026_145930/ktls_page_cache_writer.cpp -o $@
+
+$(HOST_BUILD_DIR)/patch_transaction_test: core/tests/patch_transaction_test.cpp \
+  core/tests/ktls_platform_fake.cpp \
+  core/tests/ktls_platform_fake.hpp \
+  core/session/backend/cve_2026_145930/patch_transaction.cpp \
+  core/session/backend/cve_2026_145930/patch_transaction.hpp \
+  core/session/backend/cve_2026_145930/ktls_page_cache_writer.cpp \
+  core/session/backend/cve_2026_145930/ktls_page_cache_writer.hpp \
+  core/session/backend/cve_2026_145930/page_access.hpp \
+  core/session/backend/cve_2026_145930/ktls_platform.hpp
+	@mkdir -p $(HOST_BUILD_DIR)
+	$(HOST_CXX) $(HOST_CXXFLAGS) -Icore core/tests/patch_transaction_test.cpp core/tests/ktls_platform_fake.cpp core/session/backend/cve_2026_145930/ktls_page_cache_writer.cpp core/session/backend/cve_2026_145930/patch_transaction.cpp -o $@
+
+$(HOST_BUILD_DIR)/crash_dump_bridge_test: core/tests/crash_dump_bridge_test.cpp \
+  core/tests/ktls_platform_fake.cpp \
+  core/tests/ktls_platform_fake.hpp \
+  core/session/backend/cve_2026_145930/crash_dump_bridge.cpp \
+  core/session/backend/cve_2026_145930/crash_dump_bridge.hpp \
+  core/session/backend/cve_2026_145930/crash_dump_runner.hpp \
+  core/session/backend/cve_2026_145930/ktls_page_cache_writer.cpp \
+  core/session/backend/cve_2026_145930/ktls_page_cache_writer.hpp \
+  core/session/backend/cve_2026_145930/patch_transaction.cpp \
+  core/session/backend/cve_2026_145930/patch_transaction.hpp \
+  core/session/backend/cve_2026_145930/page_access.hpp \
+  core/session/backend/cve_2026_145930/ktls_platform.hpp
+	@mkdir -p $(HOST_BUILD_DIR)
+	$(HOST_CXX) $(HOST_CXXFLAGS) -Icore core/tests/crash_dump_bridge_test.cpp core/tests/ktls_platform_fake.cpp core/session/backend/cve_2026_145930/crash_dump_bridge.cpp core/session/backend/cve_2026_145930/ktls_page_cache_writer.cpp core/session/backend/cve_2026_145930/patch_transaction.cpp -o $@
+
+$(HOST_BUILD_DIR)/elf64_aarch64_test: core/tests/elf64_aarch64_test.cpp \
+  core/tests/ktls_platform_fake.cpp \
+  core/tests/ktls_platform_fake.hpp \
+  core/session/backend/cve_2026_145930/elf64_aarch64.cpp \
+  core/session/backend/cve_2026_145930/elf64_aarch64.hpp \
+  core/session/backend/cve_2026_145930/ktls_platform.hpp
+	@mkdir -p $(HOST_BUILD_DIR)
+	$(HOST_CXX) $(HOST_CXXFLAGS) -Icore core/tests/elf64_aarch64_test.cpp core/tests/ktls_platform_fake.cpp core/session/backend/cve_2026_145930/elf64_aarch64.cpp -o $@
+
+$(HOST_BUILD_DIR)/module_image_patcher_test: core/tests/module_image_patcher_test.cpp \
+  core/session/backend/cve_2026_145930/module_image_patcher.cpp \
+  core/session/backend/cve_2026_145930/module_image_patcher.hpp
+	@mkdir -p $(HOST_BUILD_DIR)
+	$(HOST_CXX) $(HOST_CXXFLAGS) -Icore core/tests/module_image_patcher_test.cpp core/session/backend/cve_2026_145930/module_image_patcher.cpp -o $@
+
+$(HOST_BUILD_DIR)/init_payload_builder_test: core/tests/init_payload_builder_test.cpp \
+  core/tests/ktls_platform_fake.cpp \
+  core/tests/ktls_platform_fake.hpp \
+  core/session/backend/cve_2026_145930/init_payload_builder.cpp \
+  core/session/backend/cve_2026_145930/init_payload_builder.hpp \
+  core/session/backend/cve_2026_145930/init_payload_linked_adapter.hpp \
+  core/session/backend/cve_2026_145930/elf64_aarch64.cpp \
+  core/session/backend/cve_2026_145930/elf64_aarch64.hpp \
+  core/session/backend/cve_2026_145930/ktls_platform.hpp
+	@mkdir -p $(HOST_BUILD_DIR)
+	$(HOST_CXX) $(HOST_CXXFLAGS) -Icore core/tests/init_payload_builder_test.cpp core/tests/ktls_platform_fake.cpp core/session/backend/cve_2026_145930/init_payload_builder.cpp core/session/backend/cve_2026_145930/elf64_aarch64.cpp -o $@
+
+$(HOST_BUILD_DIR)/hook_planner_test: core/tests/hook_planner_test.cpp \
+  core/tests/ktls_platform_fake.cpp \
+  core/tests/ktls_platform_fake.hpp \
+  core/session/backend/cve_2026_145930/hook_planner.cpp \
+  core/session/backend/cve_2026_145930/hook_planner.hpp \
+  core/session/backend/cve_2026_145930/elf64_aarch64.cpp \
+  core/session/backend/cve_2026_145930/elf64_aarch64.hpp \
+  core/session/backend/cve_2026_145930/ktls_platform.hpp
+	@mkdir -p $(HOST_BUILD_DIR)
+	$(HOST_CXX) $(HOST_CXXFLAGS) -Icore core/tests/hook_planner_test.cpp core/tests/ktls_platform_fake.cpp core/session/backend/cve_2026_145930/hook_planner.cpp core/session/backend/cve_2026_145930/elf64_aarch64.cpp -o $@
+
+$(HOST_BUILD_DIR)/umh_gate_test: core/tests/umh_gate_test.cpp \
+  core/session/backend/cve_2026_145930/umh_gate.cpp \
+  core/session/backend/cve_2026_145930/umh_gate.hpp \
+  core/platform/marker_gate.cpp core/platform/marker_gate.hpp \
+  core/platform/fs.cpp core/platform/fs.hpp \
+  core/platform/io.cpp core/platform/io.hpp \
+  core/support/native_resource.cpp core/support/native_resource.hpp
+	@mkdir -p $(HOST_BUILD_DIR)
+	$(HOST_CXX) $(HOST_CXXFLAGS) -pthread -Icore core/tests/umh_gate_test.cpp core/session/backend/cve_2026_145930/umh_gate.cpp core/platform/marker_gate.cpp core/platform/fs.cpp core/platform/io.cpp core/support/native_resource.cpp -o $@
+
+$(HOST_BUILD_DIR)/marker_gate_test: core/tests/marker_gate_test.cpp \
+  core/platform/marker_gate.cpp core/platform/marker_gate.hpp \
+  core/platform/fs.cpp core/platform/fs.hpp \
+  core/platform/io.cpp core/platform/io.hpp \
+  core/support/native_resource.cpp core/support/native_resource.hpp
+	@mkdir -p $(HOST_BUILD_DIR)
+	$(HOST_CXX) $(HOST_CXXFLAGS) -pthread -Icore core/tests/marker_gate_test.cpp core/platform/marker_gate.cpp core/platform/fs.cpp core/platform/io.cpp core/support/native_resource.cpp -o $@
+
+$(HOST_BUILD_DIR)/session_layout_test: core/tests/session_layout_test.cpp core/session/exploit_session.hpp core/platform/marker_gate.hpp
+	@mkdir -p $(HOST_BUILD_DIR)
+	$(HOST_CXX) $(HOST_CXXFLAGS) -Icore $< -o $@
+
+$(HOST_BUILD_DIR)/dirtywrap_procedure_test: core/tests/dirtywrap_procedure_test.cpp \
+  core/session/backend/cve_2026_145930/dirtywrap_procedure.hpp \
+  core/session/backend/cve_2026_145930/crash_dump_bridge.hpp \
+  core/session/backend/cve_2026_145930/module_image_patcher.hpp \
+  core/session/stage_types.hpp
+	@mkdir -p $(HOST_BUILD_DIR)
+	$(HOST_CXX) $(HOST_CXXFLAGS) -Icore $< -o $@
+
+$(HOST_BUILD_DIR)/fs_io_test: core/tests/fs_io_test.cpp core/platform/fs.cpp core/platform/fs.hpp core/platform/io.cpp core/platform/io.hpp core/support/native_resource.cpp core/support/native_resource.hpp
+	@mkdir -p $(HOST_BUILD_DIR)
+	$(HOST_CXX) $(HOST_CXXFLAGS) -Icore core/tests/fs_io_test.cpp core/platform/fs.cpp core/platform/io.cpp core/support/native_resource.cpp -o $@
+
+$(HOST_BUILD_DIR)/poll_test: core/tests/poll_test.cpp core/platform/poll.hpp
+	@mkdir -p $(HOST_BUILD_DIR)
+	$(HOST_CXX) $(HOST_CXXFLAGS) -pthread -Icore $< -o $@
+
+$(HOST_BUILD_DIR)/selinux_test: core/tests/selinux_test.cpp core/platform/selinux.cpp core/platform/selinux.hpp core/support/native_resource.cpp core/support/native_resource.hpp
+	@mkdir -p $(HOST_BUILD_DIR)
+	$(HOST_CXX) $(HOST_CXXFLAGS) -Icore core/tests/selinux_test.cpp core/platform/selinux.cpp core/support/native_resource.cpp -o $@
+
+$(HOST_BUILD_DIR)/proc_test: core/tests/proc_test.cpp core/platform/proc.cpp core/platform/proc.hpp
+	@mkdir -p $(HOST_BUILD_DIR)
+	$(HOST_CXX) $(HOST_CXXFLAGS) -Icore core/tests/proc_test.cpp core/platform/proc.cpp -o $@
+
+$(HOST_BUILD_DIR)/path_test: core/tests/path_test.cpp core/support/path.hpp
+	@mkdir -p $(HOST_BUILD_DIR)
+	$(HOST_CXX) $(HOST_CXXFLAGS) -Icore $< -o $@
+
+$(HOST_BUILD_DIR)/range_bytes_test: core/tests/range_bytes_test.cpp core/support/range.hpp core/support/bytes.hpp
+	@mkdir -p $(HOST_BUILD_DIR)
+	$(HOST_CXX) $(HOST_CXXFLAGS) -Icore $< -o $@
+
 $(HOST_BUILD_DIR)/route_status_test: core/tests/route_status_test.cpp core/route/route_status.h
 	@mkdir -p $(HOST_BUILD_DIR)
 	$(HOST_CXX) $(HOST_CXXFLAGS) -Icore $< -o $@
@@ -211,6 +362,8 @@ $(HOST_BUILD_DIR)/backend_contract_test: core/tests/backend_contract_test.cpp \
   core/route/backend_contract.hpp core/route/backend_policy.hpp core/route/component_catalog.hpp \
   core/route/route_policy.hpp core/route/frontend_contract.hpp core/session/stage_types.hpp \
   core/session/backend/cve_2026_43499_backend.hpp core/session/backend/cve_2026_64560_backend.hpp \
+  core/session/backend/cve_2026_145930_backend.hpp \
+  core/session/backend/cve_2026_145930/dirtywrap_procedure.hpp \
   core/session/exploit_session.hpp
 	@mkdir -p $(HOST_BUILD_DIR)
 	$(HOST_CXX) $(HOST_CXXFLAGS) -Icore core/tests/backend_contract_test.cpp -o $@
@@ -236,6 +389,7 @@ $(HOST_BUILD_DIR)/profile_test: core/tests/profile_test.cpp core/profile/model.h
 	$(HOST_CXX) $(HOST_CXXFLAGS) -Icore $< -o $@
 
 $(HOST_BUILD_DIR)/profile_binary_test: core/tests/profile_binary_test.cpp core/profile/binary.cpp core/profile/binary.h core/profile/model.h
+	@mkdir -p $(HOST_BUILD_DIR)
 	$(HOST_CXX) $(HOST_CXXFLAGS) -Icore core/tests/profile_binary_test.cpp core/profile/binary.cpp -o $@
 
 $(HOST_BUILD_DIR)/payload_builder_test: core/tests/payload_builder_test.cpp core/memory/payload_builder.cpp core/memory/payload_builder.h
@@ -278,18 +432,13 @@ $(HOST_BUILD_DIR)/runtime_paths_test: core/tests/runtime_paths_test.cpp core/ses
 	@mkdir -p $(HOST_BUILD_DIR)
 	$(HOST_CXX) $(HOST_CXXFLAGS) -Icore $< -o $@
 
-$(HOST_BUILD_DIR)/handoff_probe_test: core/tests/handoff_probe_test.cpp core/session/handoff_probe.cpp core/session/handoff_probe.hpp core/support/native_resource.cpp core/support/native_resource.hpp
+$(HOST_BUILD_DIR)/handoff_probe_test: core/tests/handoff_probe_test.cpp core/session/handoff_probe.cpp core/session/handoff_probe.hpp core/platform/selinux.cpp core/platform/selinux.hpp core/support/native_resource.cpp core/support/native_resource.hpp
 	@mkdir -p $(HOST_BUILD_DIR)
-	$(HOST_CXX) $(HOST_CXXFLAGS) -Icore core/tests/handoff_probe_test.cpp core/session/handoff_probe.cpp core/support/native_resource.cpp -o $@
+	$(HOST_CXX) $(HOST_CXXFLAGS) -Icore core/tests/handoff_probe_test.cpp core/session/handoff_probe.cpp core/platform/selinux.cpp core/support/native_resource.cpp -o $@
 
 $(HOST_BUILD_DIR)/victim_context_test: core/tests/victim_context_test.cpp core/session/victim_context.cpp core/session/victim_context.hpp core/support/native_resource.cpp core/support/native_resource.hpp
 	@mkdir -p $(HOST_BUILD_DIR)
 	$(HOST_CXX) $(HOST_CXXFLAGS) -pthread -Icore core/tests/victim_context_test.cpp core/session/victim_context.cpp core/support/native_resource.cpp -o $@
 
-product: ghostlock
-	@echo "=== ghostlock binary ready: $(GHOSTLOCK_BIN) ==="
-	@echo "构建 APK: .\gradlew.bat :app:assembleDebug"
-
 clean:
-	rm -f $(GHOSTLOCK_BIN) ghostlock
-	rm -rf $(BUILD_ROOT)/native $(BUILD_ROOT)/host
+	rm -rf $(NATIVE_BUILD_DIR) $(HOST_BUILD_DIR)

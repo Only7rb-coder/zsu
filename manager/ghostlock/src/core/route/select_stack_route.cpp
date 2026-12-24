@@ -4,9 +4,9 @@
 
 #include <utility>
 
-using namespace ghostlock;
+using namespace lsprivilege;
 
-namespace ghostlock::route::select_stack {
+namespace lsprivilege::route::select_stack {
     SelectStackRoute::SelectStackRoute(
         race::PiRace *race_context, const memory::WriteRequest *route_request,
         const profile::TargetProfile &profile_value,
@@ -126,17 +126,51 @@ namespace ghostlock::route::select_stack {
             status.code = ROUTE_FALLBACK_SAFE;
         }
     }
-} // namespace ghostlock::route::select_stack
+} // namespace lsprivilege::route::select_stack
 
 #if defined(__ANDROID__)
-#include "common.h"
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+
+#include "kernel/constants.hpp"
+#include "memory/payload_builder.h"
+#include "profile/accessors.hpp"
+#include "race/pi_race.h"
+#include "session/runtime_config.h"
+#include "support/logging.h"
+#include "support/native_resource.hpp"
+#include "support/time.h"
 
 #include <array>
+#include <atomic>
+#include <cerrno>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <ctime>
+#include <fcntl.h>
 #include <iterator>
+#include <linux/futex.h>
+#include <linux/memfd.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
+#include <pthread.h>
+#include <sched.h>
+#include <signal.h>
+#include <sys/ioctl.h>
+#include <sys/mman.h>
+#include <sys/prctl.h>
+#include <sys/resource.h>
+#include <sys/select.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/syscall.h>
 #include <sys/timerfd.h>
+#include <sys/uio.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 #include "kernel/target.h"
 #include "session/exploit_session.hpp"
@@ -147,21 +181,22 @@ namespace ghostlock::route::select_stack {
 #pragma clang diagnostic ignored "-Wvla-cxx-extension"
 #endif
 
+#include "memory/kernel_page_preparer.hpp"
 #include "route/route_lifecycle.hpp"
 #include "route/select_stack_route.h"
 #include "route/tcp_zerocopy_route.h"
 
-using namespace ghostlock;
+using namespace lsprivilege;
 
-namespace ghostlock::route {
+namespace lsprivilege::route {
     static double fops_elapsed_ms(struct timespec *ref) {
         return runtime_time::runtime_elapsed_ms(ref);
     }
 
-    } // namespace ghostlock::route
+    } // namespace lsprivilege::route
 
 
-namespace ghostlock::route {
+namespace lsprivilege::route {
     /* Public compatibility entry: lifecycle is now explicitly ordered while the
  * common route dispatcher remains scheduled for S14. */
     static uint32_t route_delay_usec(const select_stack::SelectStackRoute *context,
@@ -349,9 +384,9 @@ namespace ghostlock::route {
             }
         }
     }
-} // namespace ghostlock::route
+} // namespace lsprivilege::route
 
-namespace ghostlock::route::select_stack {
+namespace lsprivilege::route::select_stack {
     int32_t SelectStackRoute::prepare() noexcept {
         if (!(session::g_exploit_session.heap.current.base) || !(session::g_exploit_session.heap.current.fake_lock) || !
             (session::g_exploit_session.
@@ -425,7 +460,7 @@ namespace ghostlock::route::select_stack {
 
         for (int32_t attempt = 1; attempt <= attempts; attempt++) {
             if (attempt > 1) {
-                const uintptr_t rebuilt = support::prepare_good_kernel_page(*request);
+                const uintptr_t rebuilt = memory::prepare_good_kernel_page(*request);
                 if (!rebuilt || !(session::g_exploit_session.heap.current.fake_lock) ||
                     !(session::g_exploit_session.heap.current.fake_fops)) {
                     pr_warning("pselect retry page prepare failed attempt=%d\n", attempt);
@@ -493,9 +528,9 @@ namespace ghostlock::route::select_stack {
         successes = successes_total;
         return status;
     }
-} // namespace ghostlock::route::select_stack
+} // namespace lsprivilege::route::select_stack
 
-namespace ghostlock::route {
+namespace lsprivilege::route {
     route::RouteStatus do_pselect_fake_lock_route(const memory::WriteRequest *request) {
         /* U01/SELECT-01: SelectStackRoute::execute() now retries compact routes
      * four times, rebuilding the payload page and fd_sets per attempt and
@@ -519,7 +554,7 @@ namespace ghostlock::route {
                 context.status.error_number);
         return status;
     }
-} // namespace ghostlock::route
+} // namespace lsprivilege::route
 #endif // __ANDROID__
 
 

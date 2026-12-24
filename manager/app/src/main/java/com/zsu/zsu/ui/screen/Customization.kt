@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -16,6 +17,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import com.zsu.zsu.ui.LocalScrollState
@@ -39,6 +41,7 @@ import com.ramcosta.composedestinations.navigation.EmptyDestinationsNavigator
 import com.zsu.zsu.Natives
 import com.zsu.zsu.R
 import com.zsu.zsu.ksuApp
+import com.zsu.zsu.ui.component.AuroraBackground
 import com.zsu.zsu.ui.component.SwitchItem
 import com.zsu.zsu.ui.component.rememberCustomDialog
 import com.zsu.zsu.ui.util.refreshActivity
@@ -74,6 +77,7 @@ fun CustomizationScreen(navigator: DestinationsNavigator) {
     val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + if (isNavBarHidden) 0.dp else 112.dp
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopBar(
                 onBack = dropUnlessResumed {
@@ -85,7 +89,7 @@ fun CustomizationScreen(navigator: DestinationsNavigator) {
         snackbarHost = { SnackbarHost(snackBarHost, modifier = Modifier.padding(bottom = navBarPadding)) },
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     ) { paddingValues ->
-    
+        AuroraBackground {
         Column(
             modifier = Modifier
                 .padding(paddingValues)
@@ -99,6 +103,9 @@ fun CustomizationScreen(navigator: DestinationsNavigator) {
                     }
                 }
                 .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(top = 16.dp, bottom = navBarPadding),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
 
             val context = LocalContext.current
@@ -253,18 +260,29 @@ fun CustomizationScreen(navigator: DestinationsNavigator) {
                 }
             }
             
-            ListItem(
-                leadingContent = { Icon(Icons.Filled.Translate, language) },
-                headlineContent = { Text(
-                    text = language,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                ) },
-                supportingContent = { Text(currentLanguageDisplay) },
-                modifier = Modifier.clickable {
-                    languageDialog.show()
-                }
-            )
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                ),
+            ) {
+                ListItem(
+                    leadingContent = { Icon(Icons.Filled.Translate, language) },
+                    headlineContent = { Text(
+                        text = language,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    ) },
+                    supportingContent = { Text(currentLanguageDisplay) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.clickable {
+                        languageDialog.show()
+                    }
+                )
+            }
 
             var useBanner by rememberSaveable {
                 mutableStateOf(
@@ -301,6 +319,7 @@ fun CustomizationScreen(navigator: DestinationsNavigator) {
                 }
             }
         }
+        }
     }
 }
 
@@ -321,7 +340,11 @@ private fun TopBar(
             ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null) }
         },
         windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-        scrollBehavior = scrollBehavior
+        scrollBehavior = scrollBehavior,
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = Color.Transparent,
+            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f),
+        )
     )
 }
 

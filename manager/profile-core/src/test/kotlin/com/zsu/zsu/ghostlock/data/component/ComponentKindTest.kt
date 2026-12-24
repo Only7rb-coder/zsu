@@ -1,0 +1,36 @@
+package com.zsu.zsu.ghostlock.data.component
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Pins the App-side component model to the native wire/catalog authority. */
+class ComponentKindTest {
+    @Test
+    fun `frontend ids match the native wire values`() {
+        assertEquals(1, FrontendKind.RootChild.wire)
+        assertEquals(2, FrontendKind.UmhForward.wire)
+        assertEquals("root_child", FrontendKind.RootChild.token)
+        assertEquals("umh_forward", FrontendKind.UmhForward.token)
+    }
+
+    @Test
+    fun `backend ids match the native wire values`() {
+        assertEquals(1, BackendKind.Cve2026_43499.wire)
+        assertEquals(2, BackendKind.Cve2026_64560.wire)
+        assertEquals(3, BackendKind.Cve2026_145930.wire)
+        assertEquals("cve_2026_43499", BackendKind.Cve2026_43499.token)
+        assertEquals("cve_2026_64560", BackendKind.Cve2026_64560.token)
+        assertEquals("cve_2026_145930", BackendKind.Cve2026_145930.token)
+    }
+
+    @Test
+    fun `only implemented components are available`() {
+        assertTrue(ComponentAvailability.frontendAvailable(FrontendKind.RootChild))
+        assertTrue(ComponentAvailability.frontendAvailable(FrontendKind.UmhForward))
+        assertTrue(ComponentAvailability.backendAvailable(BackendKind.Cve2026_43499))
+        assertTrue(ComponentAvailability.backendAvailable(BackendKind.Cve2026_145930))
+        assertFalse(ComponentAvailability.backendAvailable(BackendKind.Cve2026_64560))
+    }
+}

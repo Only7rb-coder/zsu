@@ -49,6 +49,7 @@ import com.ramcosta.composedestinations.generated.destinations.SuperUserScreenDe
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import com.zsu.zsu.Natives
 import com.zsu.zsu.R
+import com.zsu.zsu.ui.component.AuroraBackground
 import com.zsu.zsu.ui.util.rootAvailable
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -71,8 +72,13 @@ fun ManageHubScreen(navigator: DestinationsNavigator) {
     val actionsAvailable = rootPresent && managerReady
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f),
+                ),
                 title = {
                     Column {
                         Text(
@@ -91,6 +97,7 @@ fun ManageHubScreen(navigator: DestinationsNavigator) {
             )
         }
     ) { paddingValues ->
+        AuroraBackground {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -179,6 +186,7 @@ fun ManageHubScreen(navigator: DestinationsNavigator) {
                 )
             }
         }
+        }
     }
 }
 
@@ -195,13 +203,18 @@ private fun ManageActionCard(
         modifier = modifier
             .clip(RoundedCornerShape(22.dp))
             .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
+        shape = RoundedCornerShape(26.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (enabled) {
-                MaterialTheme.colorScheme.surfaceContainerHigh
+                MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f)
             } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
+                MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.82f)
             }
-        )
+        ),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+        ),
     ) {
         Column(
             modifier = Modifier.padding(16.dp),

@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import coil.Coil
 import coil.ImageLoader
+import com.zsu.zsu.ghostlock.data.EnvironmentProbe
 import com.zsu.zsu.ui.util.createRootShellBuilder
 import com.zsu.zsu.ui.viewmodel.ModuleViewModel
 import com.zsu.zsu.ui.viewmodel.SuperUserViewModel
@@ -52,6 +53,10 @@ open class KernelSUApplication : Application(), ViewModelStoreOwner {
 
         // Provide working env for rust's temp_dir()
         Os.setenv("TMPDIR", cacheDir.absolutePath, true)
+
+        // Run the one-time GhostLock environment probes during startup so the
+        // native exploit path never probes syscalls inside the race window.
+        EnvironmentProbe.warmUp()
 
         okhttpClient =
             OkHttpClient.Builder().cache(Cache(File(cacheDir, "okhttp"), 10 * 1024 * 1024))

@@ -8,6 +8,7 @@ import android.system.OsConstants
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.*
@@ -61,6 +62,7 @@ import com.zsu.zsu.R
 import com.zsu.zsu.getKernelVersion
 import com.zsu.zsu.ghostlock.GhostlockAutoMode
 import com.zsu.zsu.jailbreak.JailbreakMode
+import com.zsu.zsu.ui.component.AuroraBackground
 import com.zsu.zsu.ui.component.*
 import com.zsu.zsu.ui.util.*
 import kotlinx.coroutines.Dispatchers
@@ -143,12 +145,14 @@ fun SettingScreen(navigator: DestinationsNavigator) {
     }
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             TopBar(scrollBehavior = scrollBehavior)
         },
         snackbarHost = { SnackbarHost(snackBarHost, modifier = Modifier.padding(bottom = navBarPadding)) },
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     ) { innerPadding ->
+        AuroraBackground {
         Column(
             modifier = Modifier
                 .padding(innerPadding)
@@ -210,6 +214,7 @@ fun SettingScreen(navigator: DestinationsNavigator) {
             )
 
             Spacer(Modifier)
+        }
         }
     }
 }

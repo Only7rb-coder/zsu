@@ -10,7 +10,7 @@
 #include <cstdio>
 #include <variant>
 
-using namespace ghostlock;
+using namespace lsprivilege;
 
 namespace {
     struct StubState {
@@ -37,7 +37,7 @@ namespace {
     }
 } // namespace
 
-namespace ghostlock::route {
+namespace lsprivilege::route {
     RouteStatus do_pselect_fake_lock_route(const memory::WriteRequest *request) {
         assert(request);
         state.select_calls++;
@@ -55,11 +55,11 @@ namespace ghostlock::route {
         state.multicast_calls++;
         return state.multicast_status;
     }
-} // namespace ghostlock::route
+} // namespace lsprivilege::route
 
 int32_t main(void) {
-    using namespace ghostlock::route;
-    using ghostlock::profile::RouteKind;
+    using namespace lsprivilege::route;
+    using lsprivilege::profile::RouteKind;
 
     /* ---- White box: capabilities, including the base-class defaults. ---- */
     static_assert(SelectPolicy::kind == RouteKind::SelectStack);
@@ -79,6 +79,14 @@ int32_t main(void) {
     /* Every policy satisfies the registry concept. */
     static_assert(RoutePolicy<SelectPolicy> && RoutePolicy<TcpPolicy> &&
                   RoutePolicy<MulticastPolicy>);
+
+    /* NoMiddlewarePolicy is a pure tag: not a route policy, not in the
+     * registry, and not selectable via RouteKind::Auto. */
+    static_assert(NoMiddlewarePolicy::kind == RouteKind::Auto);
+    static_assert(NoMiddleware<NoMiddlewarePolicy>);
+    static_assert(!RoutePolicy<NoMiddlewarePolicy>);
+    static_assert(!MiddlewarePolicy<NoMiddlewarePolicy>);
+    static_assert(std::variant_size_v<RoutePolicyVariant> == 3);
 
     const profile::TargetProfile select_profile = profile_with(profile::kRouteSelectStack, 0);
     const profile::TargetProfile tcp_profile = profile_with(profile::kRouteTcpZerocopy, 0);

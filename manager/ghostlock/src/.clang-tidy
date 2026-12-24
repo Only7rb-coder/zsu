@@ -1,11 +1,10 @@
-# Selected clang-tidy subset for the native C++ core (CPP14).
+# clang-tidy configuration for the native C++23 core.
 #
-# Run through the NDK toolchain so the Android and libc++ headers resolve:
-#   make lint-tidy NDK_ROOT=/path/to/ndk
+# Run via:
+#   python3 build.py lint
 #
-# The exclusions below are category-level decisions reviewed in
-# analysis/native-warning-audit.md; single-point analyzer false positives
-# carry an inline NOLINT at the diagnostic line instead.
+# Single-point analyzer false positives carry an inline NOLINT at the
+# diagnostic line. Category-level exclusions:
 #
 #   -bugprone-easily-swappable-parameters
 #       Kernel-style syscall wrappers pass many same-typed arguments by design.

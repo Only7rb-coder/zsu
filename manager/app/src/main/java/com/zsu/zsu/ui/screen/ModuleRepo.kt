@@ -753,14 +753,9 @@ private fun ModuleRepoCard(
                 val colorScheme = MaterialTheme.colorScheme
                 val amoledMode = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
                     .getBoolean("amoled_mode", false)
-                val isDynamic = colorScheme.primary != colorScheme.secondary
+                
 
-                val fadeColor = when {
-                    amoledMode && isDark -> Color.Black
-                    isDynamic -> colorScheme.surface
-                    isDark -> Color(0xFF222222)
-                    else -> Color.White
-                }
+                val fadeColor = if (amoledMode && isDark) Color.Black else colorScheme.surface
 
                 Box(
                     modifier = Modifier

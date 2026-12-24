@@ -66,8 +66,44 @@ jobs:
       target: ${{ matrix.target }}
       os: ${{ matrix.os }}
 
+  build-dirtywrap-modules:
+    name: Build DirtyWrap Module (${{ matrix.kmi }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        kmi:
+          - android12-5.10
+          - android13-5.10
+          - android13-5.15
+          - android14-5.15
+          - android14-6.1
+          - android15-6.6
+          - android16-6.12
+          - android17-6.18
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Pull DDK image and build module
+        run: |
+          image="ghcr.io/ylarod/ddk:${{ matrix.kmi }}"
+          docker pull "$image"
+          python3 manager/ghostlock/tools/build_dirtywrap.py module \
+            --kmi "${{ matrix.kmi }}" \
+            --image "$image" \
+            --jobs "$(nproc)"
+
+      - name: Upload kernel module
+        uses: actions/upload-artifact@v5
+        with:
+          name: dirtywrap-${{ matrix.kmi }}
+          path: manager/ghostlock/build/dirtywrap-assets/dirtywrap/dirtywrap-${{ matrix.kmi }}.ko
+          if-no-files-found: error
+
   build-manager:
-    needs: build-ksud
+    needs: [build-ksud, build-dirtywrap-modules]
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -87,7 +123,7 @@ jobs:
         run: python3 ../scripts/test_engineering_regressions.py
 
       - name: Run GhostLock host regression tests
-        run: make -C ghostlock address-space-host-test profile-catalog-host-test
+        run: make -C ghostlock native-host-tests host-attack-dataflow-test
 
       - name: Spoof Package ID
         if: matrix.spoofed == true
@@ -140,6 +176,22 @@ jobs:
           sdkmanager "ndk;29.0.14206865"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
+
+      - name: Download DirtyWrap kernel modules
+        uses: actions/download-artifact@v7
+        with:
+          pattern: dirtywrap-*
+          path: manager/ghostlock/build/dirtywrap-assets/dirtywrap
+          merge-multiple: true
+
+      - name: Build DirtyWrap helper
+        run: python3 ghostlock/tools/build_dirtywrap.py helper --ndk "$ANDROID_NDK_HOME" --api 35 --out ghostlock/build/dirtywrap-assets/dirtywrap
+
+      - name: Verify DirtyWrap assets
+        run: python3 ghostlock/tools/build_dirtywrap.py verify --dir ghostlock/build/dirtywrap-assets/dirtywrap
+
+      - name: Run GhostLock Kotlin tests
+        run: ./gradlew :profile-core:test testDebugUnitTest
 
       - name: Download arm64 ksud
         uses: actions/download-artifact@v7

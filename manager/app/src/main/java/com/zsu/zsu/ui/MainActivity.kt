@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -252,7 +253,7 @@ class MainActivity : ComponentActivity() {
             handleIntent(intent)
 
         setContent {
-            KernelSUTheme(darkTheme = true, amoledMode = amoledModeState.value) {
+            KernelSUTheme(darkTheme = androidx.compose.foundation.isSystemInDarkTheme(), amoledMode = amoledModeState.value) {
                 val navController = rememberNavController()
                 val snackBarHostState = remember { SnackbarHostState() }
                 val currentDestination = navController.currentBackStackEntryAsState().value?.destination
@@ -572,57 +573,76 @@ private fun BottomBar(
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(28.dp),
-            color = dockColor,
+            shape = RoundedCornerShape(32.dp),
+            color = dockColor.copy(alpha = 0.96f),
             tonalElevation = 0.dp,
-            shadowElevation = 8.dp,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            shadowElevation = 14.dp,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f))
         ) {
-            NavigationBar(
-                modifier = Modifier.height(80.dp),
-                containerColor = dockColor,
-                tonalElevation = 0.dp,
-                windowInsets = WindowInsets(0, 0, 0, 0)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 visibleDestinations.forEachIndexed { index, destination ->
                     val selected = index == effectiveSelectedIndex
                     val iconScale by animateFloatAsState(
-                        targetValue = if (selected) 1.08f else 1f,
+                        targetValue = if (selected) 1.1f else 1f,
                         animationSpec = tween(220, easing = FastOutSlowInEasing),
                         label = "tabIconScale"
                     )
-                    NavigationBarItem(
-                        selected = selected,
+                    val container = if (selected) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        Color.Transparent
+                    }
+                    val contentColor = if (selected) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                    Surface(
                         onClick = { navigateTo(destination) },
-                        icon = {
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(62.dp),
+                        shape = RoundedCornerShape(24.dp),
+                        color = container,
+                        contentColor = contentColor,
+                        tonalElevation = 0.dp,
+                        shadowElevation = 0.dp,
+                        border = if (selected) {
+                            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
+                        } else null
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
                             Icon(
                                 imageVector = if (selected) destination.iconSelected else destination.iconNotSelected,
                                 contentDescription = null,
+                                tint = if (selected) MaterialTheme.colorScheme.primary else contentColor,
                                 modifier = Modifier
-                                    .size(24.dp)
+                                    .size(23.dp)
                                     .graphicsLayer {
                                         scaleX = iconScale
                                         scaleY = iconScale
                                     }
                             )
-                        },
-                        label = {
+                            Spacer(Modifier.height(2.dp))
                             Text(
                                 text = stringResource(destination.label),
                                 maxLines = 1,
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = contentColor
                             )
-                        },
-                        alwaysShowLabel = true,
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    )
+                        }
+                    }
                 }
             }
         }

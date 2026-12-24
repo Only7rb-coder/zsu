@@ -79,6 +79,7 @@ import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import com.zsu.zsu.*
 import com.zsu.zsu.R
 import com.zsu.zsu.jailbreak.JailbreakMode
+import com.zsu.zsu.ui.component.AuroraBackground
 import com.zsu.zsu.ui.component.rememberConfirmDialog
 import com.zsu.zsu.ui.theme.ORANGE
 import com.zsu.zsu.ui.util.*
@@ -215,6 +216,7 @@ fun HomeScreen(navigator: DestinationsNavigator) {
     } else null
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             TopBar(
                 kernelVersion,
@@ -227,6 +229,7 @@ fun HomeScreen(navigator: DestinationsNavigator) {
         },
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     ) { innerPadding ->
+        AuroraBackground {
         Column(
             modifier = Modifier
                 .padding(innerPadding)
@@ -373,6 +376,7 @@ fun HomeScreen(navigator: DestinationsNavigator) {
             ContributorsCard()
             Spacer(Modifier)
         }
+        }
     }
 }
 
@@ -445,10 +449,11 @@ private fun NonRootedWelcomeCard(onOpenBlRoot: () -> Unit) {
 private fun SuperuserCard(onClick: (() -> Unit)? = null) {
     val count = getSuperuserCount()
     Card(
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
+            containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f)
         ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
         modifier = Modifier
             .height(IntrinsicSize.Min)
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
@@ -462,9 +467,9 @@ private fun SuperuserCard(onClick: (() -> Unit)? = null) {
         ) {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -518,10 +523,11 @@ private fun ModuleCard(onClick: (() -> Unit)? = null) {
     }
 
     Card(
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
+            containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f)
         ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
         modifier = Modifier
             .height(IntrinsicSize.Min)
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
@@ -535,9 +541,9 @@ private fun ModuleCard(onClick: (() -> Unit)? = null) {
         ) {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -729,6 +735,7 @@ fun UpdateCard() {
                     )
                 }
             },
+            shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
             ),
@@ -962,23 +969,40 @@ private fun TopBar(
                     }
                 }
             ) {
-                Image(
-                    painter = painterResource(R.drawable.ic_zsu),
-                    contentDescription = null,
+                Box(
                     modifier = Modifier
-                        .padding(end = 8.dp)
-                        .size(42.dp)
+                        .padding(end = 10.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
-                        .graphicsLayer {
-                            rotationZ = rotation
-                        }
-                )
-                Text(
-                    text = stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.ic_zsu),
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .graphicsLayer {
+                                rotationZ = rotation
+                            }
+                    )
+                }
+                Column {
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Black,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "ZSU • KERNEL MANAGER",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        letterSpacing = 1.1.sp
+                    )
+                }
             }
         },
         actions = {
@@ -1022,7 +1046,11 @@ private fun TopBar(
             }
         },
         windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-        scrollBehavior = scrollBehavior
+        scrollBehavior = scrollBehavior,
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = Color.Transparent,
+            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f),
+        )
     )
 }
 
@@ -1057,15 +1085,20 @@ private fun StatusCard(
     }
 
     Card(
+        shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(containerColor = statusSurface),
-        border = BorderStroke(1.dp, statusAccent.copy(alpha = 0.48f))
+        border = BorderStroke(1.dp, statusAccent.copy(alpha = 0.55f))
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(
-                    Brush.horizontalGradient(
-                        listOf(statusAccent.copy(alpha = 0.12f), Color.Transparent)
+                    Brush.linearGradient(
+                        listOf(
+                            statusAccent.copy(alpha = 0.20f),
+                            statusAccent.copy(alpha = 0.04f),
+                            Color.Transparent
+                        )
                     )
                 )
         ) {
@@ -1087,12 +1120,21 @@ private fun StatusCard(
                             "$mode (" + kernelVersionParam.getKernelType() + ")"
                         } else kernelVersionParam.getKernelType()
 
-                        Icon(
-                            imageVector = Icons.Filled.Mood,
-                            contentDescription = null
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(statusAccent.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Mood,
+                                contentDescription = null,
+                                tint = statusAccent
+                            )
+                        }
                         Column(
-                            modifier = Modifier.padding(start = 20.dp),
+                            modifier = Modifier.padding(start = 16.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             val labelStyle = LabelItemDefaults.style
@@ -1282,22 +1324,33 @@ fun WarningCard(
     message: String, color: Color = MaterialTheme.colorScheme.error, onClick: (() -> Unit)? = null
 ) {
     ElevatedCard(
+        shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.elevatedCardColors(
-            containerColor = color
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface
         )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(onClick?.let { Modifier.clickable { it() } } ?: Modifier)
-                .padding(24.dp),
+                .padding(20.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = Icons.Filled.SentimentDissatisfied,
-                contentDescription = null,
-                modifier = Modifier.padding(end = 20.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .padding(end = 16.dp)
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(color.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.SentimentDissatisfied,
+                    contentDescription = null,
+                    tint = color
+                )
+            }
             Text(
                 text = message, style = MaterialTheme.typography.bodyMedium
             )
@@ -1326,11 +1379,17 @@ private fun InfoCard(
         }
     }   
 
-    Card {
+    Card(
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f)
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 24.dp, top = 24.dp, end = 24.dp, bottom = 24.dp)
+                .padding(start = 22.dp, top = 22.dp, end = 22.dp, bottom = 18.dp)
         ) {
             @Composable
             fun InfoCardItem(label: String, content: String, icon: Any? = null) {
@@ -1559,20 +1618,28 @@ fun ContributorsCard() {
         )
     )
 
-    Card {
+    Card(
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f)
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(24.dp),
+                .padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = stringResource(R.string.contributors),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
+                text = stringResource(R.string.contributors).uppercase(),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                letterSpacing = 1.1.sp
             )
 
-            contributors.forEach { contributor ->
+            contributors.forEachIndexed { index, contributor ->
                 ContributorRow(
                     contributor = contributor,
                     onProfileClick = { safeOpenUri(zsuLinkContext, contributor.accountUrl) },
@@ -1581,6 +1648,9 @@ fun ContributorsCard() {
                         { safeOpenUri(zsuLinkContext, url) }
                     }
                 )
+                if (index != contributors.lastIndex) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                }
             }
         }
     }
@@ -1604,7 +1674,7 @@ private fun ContributorRow(
         Row(
             modifier = Modifier
                 .weight(1f)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(14.dp))
                 .clickable { onProfileClick() }
                 .padding(vertical = 4.dp, horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,

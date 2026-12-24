@@ -1,5 +1,5 @@
-#ifndef GHOSTLOCK_PROFILE_BINARY_H
-#define GHOSTLOCK_PROFILE_BINARY_H
+#ifndef LSPRIVILEGE_PROFILE_BINARY_H
+#define LSPRIVILEGE_PROFILE_BINARY_H
 
 /* Binary transport for the resolved profile, shared with Kotlin
  * (profile-core/.../NativeProfile.kt). Little-endian.
@@ -25,23 +25,25 @@
 
 #include <string_view>
 
-namespace ghostlock::binary_profile {
+namespace lsprivilege::binary_profile {
     inline constexpr uint32_t kMagic = 0x0D000721u;
     inline constexpr uint16_t kVersion = 2u;
-    /* Known component ids. The full catalog is decoded here; an id that is
-     * known but unavailable (UMH / cve_2026_64560) is accepted at decode time
-     * and rejected by the orchestrator before the attack starts. */
+    /* Known component ids. The full catalog is decoded here; selection validity
+     * is enforced by component_catalog/orchestrator (cve_2026_64560 remains
+     * known-but-unavailable, and DirtyWrap accepts only middleware 0). */
     inline constexpr uint16_t kFrontendRootChild = 1u;
     inline constexpr uint16_t kFrontendUmhForward = 2u;
     inline constexpr uint16_t kBackendCve202643499 = 1u;
     inline constexpr uint16_t kBackendCve20264560 = 2u;
+    inline constexpr uint16_t kBackendCve2026145930 = 3u;
 
     [[nodiscard]] constexpr bool frontend_known(uint16_t id) noexcept {
         return id == kFrontendRootChild || id == kFrontendUmhForward;
     }
 
     [[nodiscard]] constexpr bool backend_known(uint16_t id) noexcept {
-        return id == kBackendCve202643499 || id == kBackendCve20264560;
+        return id == kBackendCve202643499 || id == kBackendCve20264560 ||
+               id == kBackendCve2026145930;
     }
 
     /* Component selection as decoded from the transport. v2 fills the single
@@ -56,11 +58,11 @@ namespace ghostlock::binary_profile {
 
     /* Parse one binary document into the native transport struct. `ids`, when
      * given, receives the decoded component selection. */
-    int32_t parse(std::string_view document, struct ghostlock::profile::kernel_offsets *out,
+    int32_t parse(std::string_view document, struct lsprivilege::profile::kernel_offsets *out,
               char *release_buf, size_t release_buf_cap, component_ids *ids = nullptr);
 
     /* Serialize the same layout (host tests and tooling). */
-    int32_t serialize(const struct ghostlock::profile::kernel_offsets *in, char *buffer, size_t capacity);
-} // namespace ghostlock::binary_profile
+    int32_t serialize(const struct lsprivilege::profile::kernel_offsets *in, char *buffer, size_t capacity);
+} // namespace lsprivilege::binary_profile
 
 #endif

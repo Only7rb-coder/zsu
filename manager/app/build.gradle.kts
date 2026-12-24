@@ -4,6 +4,7 @@ import com.android.build.gradle.internal.api.BaseVariantOutputImpl
 import com.android.build.gradle.tasks.PackageAndroidArtifact
 import org.gradle.api.tasks.Copy
 import org.gradle.api.tasks.Exec
+import org.gradle.api.tasks.testing.Test
 import java.util.Properties
 
 plugins {
@@ -78,6 +79,9 @@ android {
     }
 
     sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("generated/ghostlock-jni"))
+    sourceSets["main"].assets.srcDir(
+        rootProject.layout.projectDirectory.dir("ghostlock/build/dirtywrap-assets"),
+    )
 
     applicationVariants.all {
         outputs.forEach {
@@ -130,7 +134,7 @@ val ghostlockDir = rootProject.file("ghostlock")
 val ghostlockBinary = ghostlockDir.resolve("build/native/ghostlock")
 val ghostlockExtractDir = ghostlockDir.resolve("tools/extract_rs")
 val ghostlockExtractBinary = ghostlockDir.resolve(
-    "build/extract/aarch64-linux-android/release/ghostlock-extract",
+    "build/extract/aarch64-linux-android/release/lsprivilege-extract",
 )
 
 val ghostlockProperties = Properties().apply {
@@ -224,6 +228,10 @@ tasks.register<Copy>("packageGhostlockExtract") {
 
 tasks.named("preBuild") {
     dependsOn("mergeScripts")
+}
+
+tasks.withType<Test>().configureEach {
+    dependsOn(":profile-core:exportKernelProfiles")
 }
 
 tasks.matching { task ->

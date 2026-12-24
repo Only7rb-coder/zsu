@@ -3,17 +3,20 @@
  * accepted); no JSON or legacy rules reach this unit. */
 #include "profile/entry.h"
 
+#include "platform/io.hpp"
 #include "profile/binary.h"
 #include "support/native_resource.hpp"
 
 #include <cerrno>
+#include <cstddef>
 #include <fcntl.h>
+#include <span>
 #include <unistd.h>
 
 #include <string>
 #include <string_view>
 
-namespace ghostlock::profile_entry {
+namespace lsprivilege::profile_entry {
     namespace {
         constexpr size_t kMaxDocument = 1U << 20; /* 1 MiB */
 
@@ -41,34 +44,23 @@ namespace ghostlock::profile_entry {
         }
 
         int32_t read_exact(int32_t fd, void *buf, size_t len) {
-            auto *bytes = static_cast<unsigned char *>(buf);
-            size_t used = 0;
-            while (used < len) {
-                const ssize_t count = read(fd, bytes + used, len - used);
-                if (count > 0) {
-                    used += static_cast<size_t>(count);
-                    continue;
-                }
-                if (count == 0) {
-                    errno = EIO;
-                    return -1;
-                }
-                if (errno == EINTR) continue;
-                return -1;
-            }
-            return 0;
+            const auto result = platform::read_exact(
+                    fd, std::span<std::byte>(static_cast<std::byte *>(buf), len));
+            if (result.has_value()) return 0;
+            errno = result.error().code.value();
+            return -1;
         }
 
         int32_t decode(const std::string &document, profile::kernel_offsets *out,
                    char *release_buf, size_t release_buf_cap,
                    binary_profile::component_ids *ids) {
-            return ghostlock::binary_profile::parse(
+            return lsprivilege::binary_profile::parse(
                 std::string_view(document.data(), document.size()), out,
                 release_buf, release_buf_cap, ids);
         }
     } // namespace
 
-    int32_t read_glk1_stdin(profile::kernel_offsets *out, char *release_buf,
+    int32_t read_priv1_stdin(profile::kernel_offsets *out, char *release_buf,
                         size_t release_buf_cap, binary_profile::component_ids *ids) {
         if (!out || !release_buf || release_buf_cap == 0) {
             errno = EINVAL;
@@ -79,7 +71,7 @@ namespace ghostlock::profile_entry {
         return decode(document, out, release_buf, release_buf_cap, ids);
     }
 
-    int32_t read_glk1_frame_stdin(profile::kernel_offsets *out, char *release_buf,
+    int32_t read_priv1_frame_stdin(profile::kernel_offsets *out, char *release_buf,
                         size_t release_buf_cap, binary_profile::component_ids *ids) {
         if (!out || !release_buf || release_buf_cap == 0) {
             errno = EINVAL;
@@ -100,18 +92,18 @@ namespace ghostlock::profile_entry {
         return decode(document, out, release_buf, release_buf_cap, ids);
     }
 
-    int32_t read_glk1_file(const char *path, profile::kernel_offsets *out,
+    int32_t read_priv1_file(const char *path, profile::kernel_offsets *out,
                        char *release_buf, size_t release_buf_cap,
                        binary_profile::component_ids *ids) {
         if (!path || !out || !release_buf || release_buf_cap == 0) {
             errno = EINVAL;
             return -1;
         }
-        ghostlock::support::UniqueFd fd(open(path, O_RDONLY | O_CLOEXEC));
+        lsprivilege::support::UniqueFd fd(open(path, O_RDONLY | O_CLOEXEC));
         if (!fd.valid()) return -1;
         std::string document;
         const int32_t rc = read_all(fd.get(), &document);
         if (rc != 0) return -1;
         return decode(document, out, release_buf, release_buf_cap, ids);
     }
-} // namespace ghostlock::profile_entry
+} // namespace lsprivilege::profile_entry

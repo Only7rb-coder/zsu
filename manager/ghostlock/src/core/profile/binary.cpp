@@ -1,11 +1,13 @@
 #include "profile/binary.h"
 
+#include "support/bytes.hpp"
+
 #include <cstring>
 #include <iterator>
 #include <string_view>
 #include <type_traits>
 
-namespace ghostlock::binary_profile {
+namespace lsprivilege::binary_profile {
     namespace {
         /* Reinterpret one transport member as the wire's raw 64-bit record.
          * Signed members use two's complement; unsigned use the exact bits. */
@@ -188,6 +190,11 @@ namespace ghostlock::binary_profile {
             OPT("lock_offset", geometry.mcast_lock_offset),
         };
 
+        constexpr Field kDirtyWrapFields[] = {
+            PLAIN("trigger_timeout_ms", dirtywrap.trigger_timeout_ms),
+            PLAIN("helper_timeout_ms", dirtywrap.helper_timeout_ms),
+        };
+
         struct Section {
             std::string_view name;
             const Field *fields;
@@ -209,6 +216,8 @@ namespace ghostlock::binary_profile {
             {"route.tcp_zerocopy", kRouteTcp, std::size(kRouteTcp)},
             {"route.select_stack", kRouteSelect, std::size(kRouteSelect)},
             {"route.multicast_waiter", kRouteMulticast, std::size(kRouteMulticast)},
+            {"backend.cve_2026_145930", kDirtyWrapFields,
+             std::size(kDirtyWrapFields)},
         };
 #undef PLAIN
 #undef OPT
@@ -228,18 +237,11 @@ namespace ghostlock::binary_profile {
             }
         }
 
-        uint64_t read_le(const uint8_t *bytes, size_t width) {
-            uint64_t value = 0;
-            for (size_t i = 0; i < width; i++) {
-                value |= static_cast<uint64_t>(bytes[i]) << (8 * i);
+        std::string_view backend_section_name(uint16_t backend) {
+            if (backend == kBackendCve2026145930) {
+                return "backend.cve_2026_145930";
             }
-            return value;
-        }
-
-        void write_le(uint8_t *bytes, uint64_t value, size_t width) {
-            for (size_t i = 0; i < width; i++) {
-                bytes[i] = static_cast<uint8_t>(value >> (8 * i));
-            }
+            return {};
         }
 
         size_t present_count(const Section &section,
@@ -257,14 +259,14 @@ namespace ghostlock::binary_profile {
             const auto *bytes = reinterpret_cast<const uint8_t *>(document.data());
             const auto *end = bytes + document.size();
             if (document.size() < kHeaderSize) return -1;
-            if (read_le(bytes, 4) != kMagic) return -1;
-            if (read_le(bytes + 4, 2) != kVersion) return -1;
-            const uint16_t frontend = static_cast<uint16_t>(read_le(bytes + 6, 2));
-            const uint16_t backend = static_cast<uint16_t>(read_le(bytes + 8, 2));
-            const uint16_t middleware = static_cast<uint16_t>(read_le(bytes + 10, 2));
+            if (support::read_le_bytes(bytes, 4) != kMagic) return -1;
+            if (support::read_le_bytes(bytes + 4, 2) != kVersion) return -1;
+            const uint16_t frontend = static_cast<uint16_t>(support::read_le_bytes(bytes + 6, 2));
+            const uint16_t backend = static_cast<uint16_t>(support::read_le_bytes(bytes + 8, 2));
+            const uint16_t middleware = static_cast<uint16_t>(support::read_le_bytes(bytes + 10, 2));
             if (!frontend_known(frontend) || !backend_known(backend)) return -1;
             if (middleware > 0xff) return -1;
-            const size_t release_length = static_cast<size_t>(read_le(bytes + 12, 2));
+            const size_t release_length = static_cast<size_t>(support::read_le_bytes(bytes + 12, 2));
             if (kHeaderSize + release_length > document.size()) return -1;
             if (release_length + 1 > release_buf_cap) return -1;
             memcpy(release_buf, bytes + kHeaderSize, release_length);
@@ -274,16 +276,20 @@ namespace ghostlock::binary_profile {
             out->uname_r = release_buf;
             out->route = static_cast<uint8_t>(middleware & 0xff);
             /* The route is profile-controlled: an unresolved or unknown route
-             * is rejected instead of being inferred. */
-            if (out->route != profile::kRouteTcpZerocopy &&
-                out->route != profile::kRouteSelectStack &&
-                out->route != profile::kRouteMulticastWaiter) {
+             * is rejected instead of being inferred. DirtyWrap has no PI
+             * middleware and requires route 0; the other known backends keep
+             * requiring one of the three real routes. */
+            if (backend == kBackendCve2026145930) {
+                if (out->route != profile::kRouteAuto) return -1;
+            } else if (out->route != profile::kRouteTcpZerocopy &&
+                       out->route != profile::kRouteSelectStack &&
+                       out->route != profile::kRouteMulticastWaiter) {
                 return -1;
             }
 
             const uint8_t *p = bytes + kHeaderSize + release_length;
             if (p + 2 > end) return -1;
-            size_t sections = static_cast<size_t>(read_le(p, 2));
+            size_t sections = static_cast<size_t>(support::read_le_bytes(p, 2));
             p += 2;
             for (size_t s = 0; s < sections; s++) {
                 if (p + 1 > end) return -1;
@@ -292,13 +298,16 @@ namespace ghostlock::binary_profile {
                 const std::string_view name(reinterpret_cast<const char *>(p),
                                             name_len);
                 p += name_len;
-                const size_t entries = static_cast<size_t>(read_le(p, 4));
+                const size_t entries = static_cast<size_t>(support::read_le_bytes(p, 4));
                 p += 4;
                 const Section *section = nullptr;
-                /* A route section only applies to the document's own route;
-                 * other-route sections are ignored (never silently merged). */
-                if (!name.starts_with("route.") ||
-                    name == route_section_name(out->route)) {
+                /* A route/backend section only applies to the document's own
+                 * route/backend; foreign sections are ignored (never silently
+                 * merged). */
+                if ((!name.starts_with("route.") ||
+                     name == route_section_name(out->route)) &&
+                    (!name.starts_with("backend.") ||
+                     name == backend_section_name(backend))) {
                     for (const Section &candidate: kSections) {
                         if (candidate.name == name) {
                             section = &candidate;
@@ -312,7 +321,7 @@ namespace ghostlock::binary_profile {
                     if (p + key_len + 8 > end) return -1;
                     const std::string_view key(reinterpret_cast<const char *>(p),
                                                key_len);
-                    const uint64_t raw = read_le(p + key_len, 8);
+                    const uint64_t raw = support::read_le_bytes(p + key_len, 8);
                     p += key_len + 8;
                     if (!section) continue;
                     for (size_t i = 0; i < section->count; i++) {
@@ -351,6 +360,12 @@ namespace ghostlock::binary_profile {
                 section.name != route_section_name(in->route)) {
                 continue;
             }
+            /* The transport header stays hardcoded to cve_2026_43499 here, so
+             * backend-private sections must not leak into old documents. */
+            if (section.name.starts_with("backend.") &&
+                section.name != backend_section_name(kBackendCve202643499)) {
+                continue;
+            }
             const size_t n = present_count(section, *in);
             if (n == 0) continue;
             emitted[emitted_count++] = &section;
@@ -364,23 +379,23 @@ namespace ghostlock::binary_profile {
 
         auto *bytes = reinterpret_cast<uint8_t *>(buffer);
         memset(bytes, 0, kHeaderSize);
-        write_le(bytes, kMagic, 4);
-        write_le(bytes + 4, kVersion, 2);
-        write_le(bytes + 6, kFrontendRootChild, 2);
-        write_le(bytes + 8, kBackendCve202643499, 2);
-        write_le(bytes + 10, in->route, 2);
-        write_le(bytes + 12, release_length, 2);
+        support::write_le_bytes(bytes, kMagic, 4);
+        support::write_le_bytes(bytes + 4, kVersion, 2);
+        support::write_le_bytes(bytes + 6, kFrontendRootChild, 2);
+        support::write_le_bytes(bytes + 8, kBackendCve202643499, 2);
+        support::write_le_bytes(bytes + 10, in->route, 2);
+        support::write_le_bytes(bytes + 12, release_length, 2);
         memcpy(bytes + kHeaderSize, in->uname_r, release_length);
 
         uint8_t *p = bytes + kHeaderSize + release_length;
-        write_le(p, emitted_count, 2);
+        support::write_le_bytes(p, emitted_count, 2);
         p += 2;
         for (size_t s = 0; s < emitted_count; s++) {
             const Section &section = *emitted[s];
             *p++ = static_cast<uint8_t>(section.name.size());
             memcpy(p, section.name.data(), section.name.size());
             p += section.name.size();
-            write_le(p, present_count(section, *in), 4);
+            support::write_le_bytes(p, present_count(section, *in), 4);
             p += 4;
             for (size_t i = 0; i < section.count; i++) {
                 const Field &field = section.fields[i];
@@ -388,10 +403,10 @@ namespace ghostlock::binary_profile {
                 *p++ = static_cast<uint8_t>(field.key.size());
                 memcpy(p, field.key.data(), field.key.size());
                 p += field.key.size();
-                write_le(p, field.load(*in), 8);
+                support::write_le_bytes(p, field.load(*in), 8);
                 p += 8;
             }
         }
         return static_cast<int32_t>(p - bytes);
     }
-} // namespace ghostlock::binary_profile
+} // namespace lsprivilege::binary_profile

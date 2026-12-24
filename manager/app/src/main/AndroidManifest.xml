@@ -4,6 +4,9 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
 
     <queries>
         <intent>
@@ -16,9 +19,12 @@
         <package android:name="me.weishu.kernelsu" />
         <package android:name="com.sukisu.ultra.pr" />
         <package android:name="com.sukisu.ultra" />
+        <package android:name="com.sukisu.nova.pr" />
+        <package android:name="com.sukisu.nova" />
         <package android:name="com.resukisu.resukisu" />
         <package android:name="org.bakasu.bakasu" />
         <package android:name="com.kowx712.supermanager" />
+        <package android:name="me.bmax.apatch" />
     </queries>
 
     <application
@@ -135,7 +141,7 @@
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
         <service
-            android:name=".ghostlock.GhostlockUserService"
+            android:name=".ghostlock.shizuku.LSPrivilegeUserService"
             android:exported="false"
             tools:ignore="Instantiatable" />
 

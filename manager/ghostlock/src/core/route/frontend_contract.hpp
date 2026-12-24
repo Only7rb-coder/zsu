@@ -1,5 +1,5 @@
-#ifndef GHOSTLOCK_FRONTEND_CONTRACT_HPP
-#define GHOSTLOCK_FRONTEND_CONTRACT_HPP
+#ifndef LSPRIVILEGE_FRONTEND_CONTRACT_HPP
+#define LSPRIVILEGE_FRONTEND_CONTRACT_HPP
 
 #include <concepts>
 #include <cstdint>
@@ -10,19 +10,19 @@
 #include "route/component_catalog.hpp"
 #include "session/stage_types.hpp"
 
-namespace ghostlock::session {
+namespace lsprivilege::session {
     struct ExploitSession;
 }
 
-namespace ghostlock::runtime::frontend {
-    /* Batch 4 DECLARATION-ONLY scaffolding. These structs name the known
-     * frontend ids and their failure reason; they are NOT wired into selection
-     * and expose no provider operation or execution path. Availability is owned
-     * by component_catalog::frontend_available(), and the static_asserts below
+namespace lsprivilege::runtime::frontend {
+    /* Frontend ids and their failure reason. Availability is owned by
+     * component_catalog::frontend_available(), and the static_asserts below
      * fail to compile if this declaration ever drifts from it.
      *
      * The root_child frontend is realized by session/root_child_frontend.*
-     * (handoff step) with the victim/handoff code below.
+     * (handoff step) with the victim/handoff code below; the umh_forward
+     * frontend is realized by session/umh_forward_frontend.cpp on top of the
+     * shared platform MarkerGate (DirtyWrap supplies the protocol spec).
      *
      * Responsibility split (do not merge):
      *   - child lifecycle boundary: session/victim_context.* + victim_process.*
@@ -38,16 +38,15 @@ namespace ghostlock::runtime::frontend {
 
     struct UmhForwardFrontend final {
         static constexpr FrontendKind kind = FrontendKind::UmhForward;
-        static constexpr std::string_view unavailable_reason =
-            "umh_forward frontend is not implemented";
+        static constexpr std::string_view unavailable_reason = "";
     };
 
     /* Declarations must match the catalog authority. */
     static_assert(frontend_available(RootChildFrontend::kind));
-    static_assert(!frontend_available(UmhForwardFrontend::kind));
-} // namespace ghostlock::runtime::frontend
+    static_assert(frontend_available(UmhForwardFrontend::kind));
+} // namespace lsprivilege::runtime::frontend
 
-namespace ghostlock::runtime {
+namespace lsprivilege::runtime {
     /* Frontend contract, symmetric with BackendIdentity / BackendExecution
      * (route/backend_contract.hpp): the declared identity, and the terminal
      * step an *available* frontend provides (startup/handoff). Availability is
@@ -82,6 +81,6 @@ namespace ghostlock::runtime {
 
     static_assert(FrontendIdentity<frontend::RootChildFrontend>);
     static_assert(FrontendIdentity<frontend::UmhForwardFrontend>);
-} // namespace ghostlock::runtime
+} // namespace lsprivilege::runtime
 
 #endif

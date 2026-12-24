@@ -42,6 +42,13 @@ fun getBugreportFile(context: Context): File {
     val bootConfig = File(bugreportDir, "boot_config.txt")
     val kernelConfig = File(bugreportDir, "defconfig.gz")
 
+    val nativeLogCandidates = listOf(
+        File(context.filesDir, ".ghostlock_native.log"),
+        File(context.filesDir, ".lsprivilege_native.log"),
+        File(context.filesDir, "ghostlock/last-run.log"),
+    )
+    nativeLogCandidates.firstOrNull { it.isFile }?.copyTo(ghostlockLog, overwrite = true)
+
     val shell = createRootShell(true)
 
     // busybox ps has very few features for embed devices
@@ -64,9 +71,6 @@ fun getBugreportFile(context: Context): File {
     shell.newJob().add("getprop > ${propFile.absolutePath}").exec()
     shell.newJob().add("cp /data/adb/ksu/.allowlist ${allowListFile.absolutePath}").exec()
     shell.newJob().add("cp /proc/modules ${procModules.absolutePath}").exec()
-    File(context.filesDir, "ghostlock/last-run.log")
-        .takeIf { it.isFile }
-        ?.copyTo(ghostlockLog, overwrite = true)
     shell.newJob().add("cp /proc/bootconfig ${bootConfig.absolutePath}").exec()
     shell.newJob().add("cp /proc/config.gz ${kernelConfig.absolutePath}").exec()
 

@@ -1,13 +1,13 @@
 [package]
-name = "ghostlock-extract"
+name = "lsprivilege-extract"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.97.1"
-description = "GhostLock kernel offset extractor"
-license = "Apache-2.0"
+description = "LSPrivilege kernel offset extractor"
+license = "GPL-3.0-or-later"
 
 [[bin]]
-name = "ghostlock-extract"
+name = "lsprivilege-extract"
 path = "src/main.rs"
 
 [dependencies]
@@ -33,7 +33,6 @@ http = ["payload-extract/http-rustls"]
 
 [dev-dependencies]
 lz4_flex = "0.14"
-prost = "0.14"
 
 [profile.release]
 opt-level = "z"
