@@ -483,8 +483,8 @@
     <string name="field_cred_copy_size">凭据复制大小</string>
     <string name="field_cred_ref0_image">凭据引用 0 镜像</string>
     <string name="field_cred_ref0_offset">凭据引用 0 偏移</string>
-    <string name="field_cred_ref1_image" tools:ignore="Typos">凭据引用 1 镜像</string>
-    <string name="field_cred_ref1_offset" tools:ignore="Typos">凭据引用 1 偏移</string>
+    <string name="field_cred_ref1_image">凭据引用 1 镜像</string>
+    <string name="field_cred_ref1_offset">凭据引用 1 偏移</string>
     <string name="field_cred_ref2_image">凭据引用 2 镜像</string>
     <string name="field_cred_ref2_offset">凭据引用 2 偏移</string>
     <string name="field_cred_ref3_image">凭据引用 3 镜像</string>

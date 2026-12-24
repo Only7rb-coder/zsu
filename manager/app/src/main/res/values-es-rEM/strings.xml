@@ -483,8 +483,8 @@
     <string name="field_cred_copy_size">cred_copy_size</string>
     <string name="field_cred_ref0_image">cred_ref0_image</string>
     <string name="field_cred_ref0_offset">cred_ref0_offset</string>
-    <string name="field_cred_ref1_image" tools:ignore="Typos">cred_ref1_image</string>
-    <string name="field_cred_ref1_offset" tools:ignore="Typos">cred_ref1_offset</string>
+    <string name="field_cred_ref1_image">cred_ref1_image</string>
+    <string name="field_cred_ref1_offset">cred_ref1_offset</string>
     <string name="field_cred_ref2_image">cred_ref2_image</string>
     <string name="field_cred_ref2_offset">cred_ref2_offset</string>
     <string name="field_cred_ref3_image">cred_ref3_image</string>

@@ -474,7 +474,7 @@
 <string name="override_export_done">Configuração exportada</string>
 <string name="override_summary">Edite os parâmetros do perfil carregado</string>
 <string name="override_title">Editar configuração</string>
-<string name="overwrite_message">"Esses kernels já possuem compensações: 
+<string name="overwrite_message">Estes kernels já possuem compensações:\n%1$s\n\nSubstituí-las pelos novos valores?</string>
 <string name="overwrite_title">As compensações do kernel já existem</string>
 <string name="overwrite_yes">Substituir</string>
 <string name="parameters">Configuração de parâmetros</string>
