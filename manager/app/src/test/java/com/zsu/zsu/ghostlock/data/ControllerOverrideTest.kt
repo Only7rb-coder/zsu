@@ -17,7 +17,7 @@ import java.io.File
 import java.nio.file.Files
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [35], application = android.app.Application::class)
 class ControllerOverrideTest {
     private val context: Application = RuntimeEnvironment.getApplication()
     private val release = "6.1.118-android14-11-ga3b9c44908dd-ab13320413"

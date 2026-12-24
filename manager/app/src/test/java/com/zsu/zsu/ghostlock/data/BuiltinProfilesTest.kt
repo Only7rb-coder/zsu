@@ -21,7 +21,7 @@ import java.nio.file.Files
  * profile no longer loads after a schema/format change".
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [35], application = android.app.Application::class)
 class BuiltinProfilesTest {
     private val context: Application = RuntimeEnvironment.getApplication()
     private val pair = CpuPair(primary = 0, consumer = 1)

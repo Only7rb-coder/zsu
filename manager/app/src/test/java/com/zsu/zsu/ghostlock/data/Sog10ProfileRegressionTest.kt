@@ -16,7 +16,7 @@ import org.robolectric.annotation.Config
 import java.nio.file.Files
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [35], application = android.app.Application::class)
 class Sog10ProfileRegressionTest {
     private val context: Application = RuntimeEnvironment.getApplication()
     private val release = "5.15.189-android13-8-00004-g1c3825f8ac0a-ab14110541"

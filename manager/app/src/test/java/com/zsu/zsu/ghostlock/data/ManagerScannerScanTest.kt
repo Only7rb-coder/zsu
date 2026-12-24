@@ -19,7 +19,7 @@ import java.io.File
 /** Covers the platform-facing scan(): package enumeration, self/system
  * filtering, and ksud detection through a real PackageManager. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [35], application = android.app.Application::class)
 class ManagerScannerScanTest {
     private lateinit var pm: PackageManager
     private lateinit var app: Application
