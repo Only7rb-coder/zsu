@@ -126,7 +126,7 @@ internal fun GhostlockAboutScreen(
             }
             item(key = "source") {
                 AboutLinkCard(
-                    title = stringResource(R.string.about_source_code),
+                    title = stringResource(R.string.about_source_code, "GitHub"),
                     summary = "github.com/LSPosed/LSPrivilege",
                     icon = Icons.Filled.Code,
                 ) { uriHandler.openUri("https://github.com/LSPosed/LSPrivilege") }

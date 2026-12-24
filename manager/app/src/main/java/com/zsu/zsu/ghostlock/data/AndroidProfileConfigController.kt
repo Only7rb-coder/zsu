@@ -497,16 +497,18 @@ internal class AndroidProfileConfigController(
         release: String,
         pair: CpuPair,
         documentUri: String,
-    ): Boolean = try {
-        persistSnapshot(release, pair)
-        val snapshot = File(filesDir, snapshotName(release))
-        if (!snapshot.isFile) return false
-        val resolver = appContext.contentResolver
-        val output = resolver.openOutputStream(documentUri.toUri(), "wt") ?: return false
-        output.use { stream -> snapshot.inputStream().use { it.copyTo(stream) } }
-        true
-    } catch (_: Exception) {
-        false
+    ): Boolean {
+        return try {
+            persistSnapshot(release, pair)
+            val snapshot = File(filesDir, snapshotName(release))
+            if (!snapshot.isFile) return false
+            val resolver = appContext.contentResolver
+            val output = resolver.openOutputStream(documentUri.toUri(), "wt") ?: return false
+            output.use { stream -> snapshot.inputStream().use { it.copyTo(stream) } }
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 
     override suspend fun saveModified(release: String, pair: CpuPair): Boolean =
